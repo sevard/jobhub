@@ -1,6 +1,5 @@
 import configparser
 import os
-import secrets
 from pathlib import Path
 
 from fastapi.templating import Jinja2Templates
@@ -41,7 +40,11 @@ SESSION_MAX_SECONDS = 60 * 60 * 24 * 7  # 7 days
 SECRET_KEY = _config.get("auth", "secret_key")
 ALGORITHM = "HS256"
 
-# Without CSRF_SECRET a random secret is generated at every start
-CSRF_SECRET = os.getenv("CSRF_SECRET", secrets.token_hex(32))
+# Signs the CSRF tokens. It must be the same across restarts and workers, or open forms break
+CSRF_SECRET = os.getenv("CSRF_SECRET") or _config.get("auth", "csrf_secret", fallback="")
+if not CSRF_SECRET:
+    raise RuntimeError(
+        f"Set [auth] csrf_secret in {CONFIG_PATH} (see config.ini.example) or the CSRF_SECRET variable."
+    )
 CSRF_COOKIE_SAMESITE = "lax"
 CSRF_TOKEN_KEY = "csrf_token"

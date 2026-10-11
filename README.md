@@ -76,13 +76,18 @@ The app entrypoint (`api.main:app`) is declared under `[tool.fastapi]` in
 
 ## Configuration
 
-| Variable | Purpose |
-| --- | --- |
-| `CSRF_SECRET` | Secret used to sign CSRF tokens. If unset, a random one is generated at every start, so open forms stop working after a restart |
+| Setting | Where | Purpose |
+| --- | --- | --- |
+| `secret_key` | `config.ini` `[auth]` | Signs the login tokens |
+| `csrf_secret` | `config.ini` `[auth]`, or the `CSRF_SECRET` environment variable | Signs the CSRF tokens of the forms |
+| `url`, `test_url` | `config.ini` `[database]`, or `DATABASE_URL` / `TEST_DATABASE_URL` | PostgreSQL connection URLs |
 
-The token signing key is read from `config.ini` in the project root (section
-`[auth]`, option `secret_key`). `config.ini` is git-ignored, and the app refuses
-to start without it. `config.ini.example` is the committed template.
+The settings are read from `config.ini` in the project root. `config.ini` is
+git-ignored, and the app refuses to start if a required value is missing.
+`config.ini.example` is the committed template. Generate the two secrets with
+`python -c "import secrets; print(secrets.token_hex(32))"`. Keep `csrf_secret`
+fixed: if it changed (or, as before, was random at every start), forms that are
+open during a restart or served by another worker would fail with a CSRF error.
 
 The PostgreSQL connection URL comes from the `DATABASE_URL` environment variable,
 or `[database] url` in `config.ini`; there is no built-in default, so the password

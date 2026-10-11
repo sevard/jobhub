@@ -19,7 +19,7 @@ Code layout:
 - `api/ws.py`: `ConnectionManager`, the shared `manager`, and the `/ws` route
 - `api/auth.py`: password hashing (Argon2 via pwdlib), JWT tokens, user lookup and creation, current-user dependencies
 - `utils/create_admin.py`: command-line tool to create an admin or `--promote` an existing user after a y/N confirmation, which `--yes` skips (`uv run python -m utils.create_admin USERNAME`); documented in `utils/README.md` and `utils/HOWTO.md`
-- `api/config.py`: shared settings: `BASE_DIR`, `FRONTEND_DIR`, the single `Jinja2Templates` object (import `templates` from here; do not create another), the auth cookie name, token lifetime, JWT `SECRET_KEY` (read from the git-ignored `config.ini`; see `config.ini.example`) and `ALGORITHM`, and the CSRF values. Put new settings and constants here, not in `main.py`
+- `api/config.py`: shared settings: `BASE_DIR`, `FRONTEND_DIR`, the single `Jinja2Templates` object (import `templates` from here; do not create another), the auth cookie name, token lifetime, JWT `SECRET_KEY` (read from the git-ignored `config.ini`; see `config.ini.example`) and `ALGORITHM`, and the CSRF values (`CSRF_SECRET` comes from `[auth] csrf_secret` in `config.ini` or the `CSRF_SECRET` variable and is required, so tokens survive restarts and work across workers). Put new settings and constants here, not in `main.py`
 - `api/db.py`: PostgreSQL connection pool (`psycopg_pool`), the `DbDep` per-request connection dependency, and `init_db()` which creates the `users` and `rides` tables. The URL (with the password) comes from `DATABASE_URL` or `[database] url` in the git-ignored `config.ini`; there is no default in code. The tests read `[database] test_url` or `TEST_DATABASE_URL`. `compose.yaml` takes the container user and password from the git-ignored `.env` (`.env.example` is the template; `POSTGRES_PORT` sets the host port, default 5432, and must match the port in the `config.ini` URLs). Never put the database user or password in committed files
 - `compose.yaml` and `db/`: PostgreSQL 17 for development (database `jobhub`) and tests (database `jobhub_test`)
 - `api/rides.py`: ride request storage (`create_ride`, `list_rides`)
@@ -31,7 +31,7 @@ Code layout:
 - Use Python 3.14+ as declared in pyproject.toml.
 - Always use uv for Python package management and project commands.
 - Backend entrypoint: `api.main:app` (declared under `[tool.fastapi]` in pyproject.toml).
-- Before the first run, copy `config.ini.example` to `config.ini` (set `secret_key` and the database user and password) and `.env.example` to `.env` (same user and password). Never commit `config.ini` or put secrets in source code.
+- Before the first run, copy `config.ini.example` to `config.ini` (set `secret_key`, `csrf_secret` and the database user and password) and `.env.example` to `.env` (same user and password). Never commit `config.ini` or put secrets in source code.
 - Start PostgreSQL first with `docker compose up -d --wait`.
 - Start the app with `uv run fastapi run --port 8080`. In development use hot reload: `uv run fastapi dev --port 8080`.
 - Then open http://127.0.0.1:8080/ (landing page), http://127.0.0.1:8080/signup, http://127.0.0.1:8080/login or http://127.0.0.1:8080/account.

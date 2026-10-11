@@ -8,7 +8,7 @@
 - Accounts: sign up, log in and log out through server-rendered forms, a logged-in `/account` page, and an OAuth2 `POST /token` login. Passwords are hashed with Argon2 and a login sets an HttpOnly, `SameSite=Lax` `auth_token` cookie holding a 24-hour JWT.
 - CSRF protection on every form.
 - A receive-only `/ws` WebSocket (nothing is broadcast yet) and `GET /api/health`.
-- Configuration in a git-ignored `config.ini` (see `config.ini.example`) for the JWT secret key and the database URL.
+- Configuration in a git-ignored `config.ini` (see `config.ini.example`) for the JWT secret key, the CSRF secret and the database URL.
 - Tests for accounts, roles and ride creation (`uv run python -m unittest discover -s tests -q`).
 
 ### Changed
@@ -16,6 +16,8 @@
 - The server runs on port 8080 by default.
 - Documented the `create_admin` tool in `utils/README.md` and `utils/HOWTO.md`, including the Docker steps.
 - Housekeeping: renamed the page templates `index.html` to `landing.html` and `home.html` to `account.html`, fixed the icon paths in `site.webmanifest` (and gave the app a name), removed the unused `favicon_io.zip`, and dropped "lightweight" from the project description.
+- The CSRF secret is now a required setting (`[auth] csrf_secret` in `config.ini`, or `CSRF_SECRET`) instead of a random value at every start, so forms that are open during a restart, or served by another worker, no longer fail with a CSRF error. Add `csrf_secret` to your `config.ini`.
+- Removed `setenv.sh`, which exported a weak `CSRF_SECRET` that would have overridden the real secret from `config.ini`, and an unused `APP_ENV`.
 - Moved the `create_admin` command-line tool from `api/` to `utils/` (`uv run python -m utils.create_admin`).
 - Sliding login sessions: a page request made when less than 12 hours of the 24-hour login token remain sets a fresh 24-hour cookie, so active users stay logged in. The login time is stored in the token (`auth_time`) and renewals stop 7 days after it, so every login ends at most 7 days after the real login. `/ws` now accepts only logged-in users (code 1008 otherwise) and closes with code 1008 when the token expires.
 - Moved storage from SQLite to PostgreSQL with `psycopg` and a connection pool. Each request borrows its own connection through the `DbDep` dependency, so route handlers and auth dependencies are plain `def` (run in the threadpool): Argon2 hashing and database calls no longer block the event loop. `compose.yaml` starts PostgreSQL with its user and password from the git-ignored `.env`; `DATABASE_URL` or `[database] url` in the git-ignored `config.ini` sets the connection (no credentials in source code). The host port is `POSTGRES_PORT` in `.env` (default 5432). Existing SQLite data is not migrated.
