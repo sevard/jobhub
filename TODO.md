@@ -29,6 +29,10 @@ Last updated: 2026-10-11 (main at 5eb6f06, branch step_9_add_read_rides).
 
 - [ ] Multi-process broadcasts: `ConnectionManager` is in memory (one worker
   only). Use PostgreSQL `LISTEN/NOTIFY` rather than adding Redis.
+  Started: `api/events.py` (`publish_event`, `listen_for_events`) and the
+  per-worker listener in the lifespan are done and tested, also with
+  `--workers 3`. Still to do: call `publish_event` from the ride routes (create,
+  take, cancel, edit) and handle events and `resync` in the driver page.
 - [*] CSRF secret: `CSRF_SECRET` is random per start, so forms break after a
   restart or across workers. Move it into `config.ini`.
 - [*] Cookie `Secure` flag when served over HTTPS; rate-limit login attempts.

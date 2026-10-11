@@ -1,3 +1,5 @@
+import asyncio
+import contextlib
 import logging
 from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping
 from contextlib import asynccontextmanager
@@ -28,7 +30,9 @@ from api.config import (
     FRONTEND_DIR,
 )
 from api.db import init_db, pool
+from api.events import listen_for_events
 from api.forms import RIDE_LOCATION_MAX_LENGTH, RIDE_NOTES_MAX_LENGTH, _auth_page
+from api.ws import manager
 
 logging.basicConfig(level=logging.INFO)
 
@@ -36,10 +40,15 @@ logging.basicConfig(level=logging.INFO)
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     pool.open(wait=True, timeout=10)
+    # Every worker listens, so an event published by any worker reaches all clients
+    listener = asyncio.create_task(listen_for_events(manager.broadcast))
     try:
         init_db()
         yield
     finally:
+        listener.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await listener
         pool.close()
 
 

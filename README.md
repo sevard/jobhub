@@ -219,9 +219,21 @@ to `ws_allowed_origins`. It keeps the connection open and ignores anything
 the client sends. The connection is closed with code 1008 and the reason
 `Session expired` when the login token expires, so a client should reload the
 page, which renews or redirects to the login page, instead of reconnecting
-blindly. The `ConnectionManager` in [api/ws.py](api/ws.py) can broadcast to all
-connected clients, but nothing calls it yet; sending ride-request events is part
-of the planned work.
+blindly.
+
+**Events across workers.** Each worker process keeps its own clients in memory
+(`ConnectionManager` in [api/ws.py](api/ws.py)), so an event has to reach every
+worker. [api/events.py](api/events.py) does this with PostgreSQL `LISTEN/NOTIFY`,
+without adding another service: a route calls `publish_event(connection, event)`
+(a small JSON object such as `{"type": "ride_created", "id": 7}`; it is delivered
+when the transaction commits, and not at all on a rollback), and every worker,
+including the sender, runs a listener that passes each event to
+`manager.broadcast`, which sends it to that worker's clients. The listener has its
+own database connection, reconnects with a growing delay when it drops, and sends
+the event `{"type": "resync"}` after a reconnect, because notifications that
+arrive while it is disconnected are lost; a client should reload its data when it
+receives `resync`. Nothing publishes ride events yet; that is part of the planned
+work. It works with any number of workers (`fastapi run --workers 4`).
 
 ## Tests
 
@@ -233,6 +245,8 @@ uv run pytest -q
 authentication, tokens, roles, the `create_admin` tool, the current-user
 dependencies, the sign-up, log-in and log-out routes, the account page, `/token`
 and `/api/health`.
+
+`tests/test_events.py` covers publishing events and the listener, including a dropped connection.
 
 `tests/test_ratelimit.py` covers the login rate limit and the `Secure` cookie setting.
 
@@ -252,6 +266,7 @@ api/
   admin.py     Router for the admin dashboard and ride request form
   endpoints.py Health check and token endpoint
   ws.py        WebSocket endpoint and ConnectionManager
+  events.py    Events shared between workers with PostgreSQL LISTEN/NOTIFY
   auth.py      Password hashing, JWT tokens, user lookup and creation, role checks
   rides.py     Ride request storage (create and list)
   ratelimit.py Failed-login counting and blocking

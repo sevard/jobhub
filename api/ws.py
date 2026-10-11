@@ -1,6 +1,7 @@
 import asyncio
 import contextlib
 import logging
+import os
 import time
 from urllib.parse import urlsplit
 
@@ -25,15 +26,13 @@ class ConnectionManager:
     async def connect(self, websocket: WebSocket) -> None:
         await websocket.accept()
         self.active_connections.add(websocket)
-        logger.info("Client connected (active: %s)",
-                    len(self.active_connections))
+        logger.info("Client connected (pid %s, active: %s)", os.getpid(), len(self.active_connections))
 
     def disconnect(self, websocket: WebSocket) -> None:
         if websocket in self.active_connections:
             self.active_connections.discard(websocket)
             logger.info(
-                "Client disconnected (active: %s)", len(
-                    self.active_connections)
+                "Client disconnected (pid %s, active: %s)", os.getpid(), len(self.active_connections)
             )
 
     async def broadcast(self, message: str) -> None:
