@@ -69,8 +69,8 @@ Code layout:
 - Keep the README.md and this file in sync with behavior changes.
 
 ## Validation expectations
-- Run the tests with `uv run python -m unittest discover -s tests -q`. They need the PostgreSQL container (`docker compose up -d --wait`) and use its `jobhub_test` database (truncated on every test).
-- Lint and type check with `uv run ruff check` and `uv run ty check` (both are dev dependencies); both must pass. In `tests/`, keep `import tests.testdb` before any `api` import. Use `tests/helpers.py` (`present`, `scalar`) instead of subscripting or accessing attributes on a value that may be `None`.
+- Run the tests with `uv run pytest -q`. They need the PostgreSQL container (`docker compose up -d --wait`) and use its `jobhub_test` database (truncated on every test).
+- Lint and type check with `uv run ruff check` and `uv run ty check` (both are dev dependencies); both must pass. Tests are pytest: fixtures and the test-database setup are in `tests/conftest.py`, test classes are named `*Tests` and use `DatabaseMixin`/`WebMixin` from `tests/helpers.py`, and cases that differ only by input use `@pytest.mark.parametrize`. Use `tests/helpers.py` (`present`, `scalar`) instead of subscripting or accessing attributes on a value that may be `None`.
 - Verify backend changes by starting the app and checking `GET /api/health`.
 - Verify UI changes by opening http://127.0.0.1:8080/, `/signup`, `/login` and `/account` after starting the backend.
 - After confirming the backend or frontend works, shut the local server down before finishing.

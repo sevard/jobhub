@@ -9,7 +9,7 @@
 - CSRF protection on every form.
 - A receive-only `/ws` WebSocket (nothing is broadcast yet) and `GET /api/health`.
 - Configuration in a git-ignored `config.ini` (see `config.ini.example`) for the JWT secret key, the CSRF secret and the database URL.
-- Tests for accounts, roles and ride creation (`uv run python -m unittest discover -s tests -q`).
+- Tests for accounts, roles and ride creation (`uv run pytest`).
 
 ### Changed
 - Reworked the app into a FastAPI service split into `api/main.py`, `auth.py`, `config.py`, `db.py`, `forms.py` and `rides.py`, with Jinja2 templates in `ui/templates/`.
@@ -22,6 +22,7 @@
 - New `secure_cookies` setting (`[auth]` in `config.ini`, or `SECURE_COOKIES`): `true` adds the `Secure` flag to the login and CSRF cookies. Set it when serving over HTTPS.
 - `/ws` now refuses cross-origin handshakes: the `Origin` header a browser sends must have the same host as the request's `Host` header, or be listed in the new `ws_allowed_origins` setting (`[auth]` in `config.ini`, or `WS_ALLOWED_ORIGINS`). Clients without an `Origin` header (not browsers) are still allowed, and still need the login cookie.
 - `ruff` and `ty` are now dev dependencies with the rules in `pyproject.toml` (`uv run ruff check`, `uv run ty check`); the code and tests pass both. Added `tests/helpers.py`, renamed a test helper that shadowed `unittest.TestCase.fail`, and made `list_rides` build rows with `zip(..., strict=True)`.
+- The tests now use `pytest` instead of `unittest` (`uv run pytest`): fixtures in `tests/conftest.py` replace the `DatabaseTestCase` and `WebTestCase` base classes and the `tests/testdb.py` import-order rule, plain `assert`s replace the `self.assert*` methods, and repeated cases are `@pytest.mark.parametrize` tests, so the run now reports 242 tests (it was 179).
 - Moved the `create_admin` command-line tool from `api/` to `utils/` (`uv run python -m utils.create_admin`).
 - Sliding login sessions: a page request made when less than 12 hours of the 24-hour login token remain sets a fresh 24-hour cookie, so active users stay logged in. The login time is stored in the token (`auth_time`) and renewals stop 7 days after it, so every login ends at most 7 days after the real login. `/ws` now accepts only logged-in users (code 1008 otherwise) and closes with code 1008 when the token expires.
 - Moved storage from SQLite to PostgreSQL with `psycopg` and a connection pool. Each request borrows its own connection through the `DbDep` dependency, so route handlers and auth dependencies are plain `def` (run in the threadpool): Argon2 hashing and database calls no longer block the event loop. `compose.yaml` starts PostgreSQL with its user and password from the git-ignored `.env`; `DATABASE_URL` or `[database] url` in the git-ignored `config.ini` sets the connection (no credentials in source code). The host port is `POSTGRES_PORT` in `.env` (default 5432). Existing SQLite data is not migrated.

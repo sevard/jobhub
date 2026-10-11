@@ -20,6 +20,7 @@ entrypoint = "api.main:app"
 
 [dependency-groups]
 dev = [
+    "pytest>=9.1.1",
     "ruff>=0.17.0",
     "ty>=0.0.86",
 ]
@@ -27,6 +28,8 @@ dev = [
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "B", "UP", "I"]
 
-[tool.ruff.lint.per-file-ignores]
-# tests.testdb must be imported before any api module, so imports there stay in that order
-"tests/*" = ["E402", "I001"]
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+python_classes = ["*Tests"]
+filterwarnings = ["ignore:.*httpx.*"]

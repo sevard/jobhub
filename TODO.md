@@ -37,6 +37,13 @@ Last updated: 2026-10-11 (main at 5eb6f06, branch step_9_add_read_rides).
   `PoolTimeout` traceback, also in `utils/create_admin.py`).
 - [*] Dev tooling: add `ruff` and a type checker as dev dependencies (now run
   through `uvx ruff`).
+- [*] Refactor the tests to use `pytest` instead of `unittest`: add `pytest` as a
+  dev dependency; replace `DatabaseTestCase` and `WebTestCase` with fixtures in
+  `tests/conftest.py` (pool, per-test truncate, `TestClient`); set the test
+  database URL in `conftest.py` so the `import tests.testdb` ordering rule goes
+  away; turn `subTest` loops into `pytest.mark.parametrize`; configure
+  `[tool.pytest.ini_options]` in `pyproject.toml`; then change the test command
+  in README.md, HOWTO.md and AGENTS.md to `uv run pytest`. Keep all tests passing.
 - [ ] Dockerize the app: `Dockerfile` and an `app` service in `compose.yaml`
   (then update `utils/HOWTO.md`: host `db`, run the tool in the container).
 - [ ] Migrations (Alembic), once there is data worth keeping. The statuses

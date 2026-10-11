@@ -226,7 +226,7 @@ of the planned work.
 ## Tests
 
 ```bash
-uv run python -m unittest discover -s tests -q
+uv run pytest -q
 ```
 
 `tests/test_auth.py` covers the account code: password hashing, user creation,

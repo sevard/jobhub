@@ -26,19 +26,21 @@ cp .env.example .env               # set POSTGRES_USER and POSTGRES_PASSWORD to 
 Run the whole suite from the project root with:
 
 ```bash
-uv run python -m unittest discover -s tests -q
+uv run pytest
 ```
 
-Drop `-q` for the default progress output, or use `-v` to see each test name and result.
-This uses the project's configured Python environment and runs every test
-under the `tests` directory. A passing run ends with `OK`.
+Add `-q` for shorter output, or `-v` to see each test name and result. This uses
+the project's configured Python environment (`pytest` is a dev dependency, and
+its settings are under `[tool.pytest.ini_options]` in `pyproject.toml`) and runs
+every test under the `tests` directory. A passing run ends with `N passed`.
 
-Run a single file, class or test by its dotted name:
+Run a single file, class or test by its node id, or select tests by name:
 
 ```bash
-uv run python -m unittest tests.test_auth
-uv run python -m unittest tests.test_auth.LoginRouteTests
-uv run python -m unittest tests.test_auth.LoginRouteTests.test_disabled_user_can_still_log_in
+uv run pytest tests/test_auth.py
+uv run pytest tests/test_auth.py::LoginRouteTests
+uv run pytest tests/test_auth.py::LoginRouteTests::test_disabled_user_can_still_log_in
+uv run pytest -k "rate or origin"
 ```
 
 The tests need PostgreSQL (`docker compose up -d --wait`) and use the separate `jobhub_test` database, so they never read or change the development data. Set `[database] test_url` in `config.ini` (or `TEST_DATABASE_URL`) to use another server; its database name must end in `_test`.
@@ -53,7 +55,16 @@ uv run ruff check          # lint; add --fix to apply the safe fixes
 uv run ty check            # type check
 ```
 
-The ruff rules are set under `[tool.ruff.lint]` in `pyproject.toml`. In `tests/`
-the import-order and late-import rules are off, because `tests.testdb` must be
-imported before any `api` module so the tests use the test database. Do not
-let a tool sort those imports.
+The ruff rules are set under `[tool.ruff.lint]` in `pyproject.toml`.
+
+## How the tests are organised
+
+`tests/conftest.py` sets the test database URL before any `api` module is
+imported, and provides the fixtures: `database` (the connection pool, opened once
+per run), `clean_database` (empty tables for each test), `connection` and `client`
+(a `TestClient`). Test classes (named `*Tests`) use the `DatabaseMixin` and
+`WebMixin` helper classes from `tests/helpers.py`, which give each test
+`self.connection` and `self.client` through those fixtures. `present` and
+`scalar` in the same file avoid `None` handling in the tests, and `BAD_TOKENS`
+is a shared parametrize marker. Cases that differ only by input use
+`@pytest.mark.parametrize`.
