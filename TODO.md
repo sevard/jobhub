@@ -1,0 +1,64 @@
+# JobHub TODO
+
+Last updated: 2026-10-11 (main at 5eb6f06, branch step_9_add_read_rides).
+
+## Decision needed first
+
+- [ ] Define "eligible drivers" (AGENTS.md: "limit visibility to eligible drivers").
+  Options: every active driver; a per-driver flag set by the admin; by area or
+  vehicle type. Simplest start: every non-disabled driver, with the filter in
+  one function. This affects the schema and who receives each `/ws` event.
+
+## 1. Core feature: drivers taking rides
+
+- [ ] Ride statuses in `api/db.py`: replace the `available` boolean with a
+  `status` column (`open`, `taken`, `cancelled`) plus `taken_by` and `taken_at`.
+  Needs a database recreate (`docker compose down -v`, then `up -d --wait`).
+- [ ] Read endpoint, login required (401 otherwise). Suggest `GET /api/rides`
+  instead of the old `GET /api/get_jobs` name, and update AGENTS.md.
+- [ ] Driver page with a live feed, plus take and cancel (HTML forms with CSRF,
+  no JSON write routes).
+  - Take must be one atomic statement (`UPDATE ... WHERE status = 'open'
+    RETURNING ...`) so two drivers cannot take the same ride.
+  - A driver can cancel only their own ride; it returns to `open`.
+- [ ] Broadcast over `/ws` through `manager` after each committed change
+  (create, take, cancel, edit). `/ws` already requires login.
+- [ ] Admin edit and cancel on the dashboard, with the same broadcast.
+
+## 2. Hardening and operations
+
+- [ ] Multi-process broadcasts: `ConnectionManager` is in memory (one worker
+  only). Use PostgreSQL `LISTEN/NOTIFY` rather than adding Redis.
+- [ ] CSRF secret: `CSRF_SECRET` is random per start, so forms break after a
+  restart or across workers. Move it into `config.ini`.
+- [ ] Cookie `Secure` flag when served over HTTPS; rate-limit login attempts.
+- [ ] `/ws` Origin check (reject cross-origin handshakes).
+- [ ] Friendly error when the database is unreachable (currently a
+  `PoolTimeout` traceback, also in `utils/create_admin.py`).
+- [ ] Dev tooling: add `ruff` and a type checker as dev dependencies (now run
+  through `uvx ruff`).
+- [ ] Dockerize the app: `Dockerfile` and an `app` service in `compose.yaml`
+  (then update `utils/HOWTO.md`: host `db`, run the tool in the container).
+- [ ] Migrations (Alembic), once there is data worth keeping. The statuses
+  change above is a good time to start.
+- [ ] Optional: carry `auth_time` for bearer tokens, or keep them non-renewing.
+
+## 3. Housekeeping
+
+- [*] `pyproject.toml` description still says "lightweight ride-request board".
+- [*] `ui/static/fav/favicon_io.zip` is unused; `site.webmanifest` points at
+  `/android-chrome-*.png`, which would 404 (icons live under `/ui/static/fav/`).
+- [*] `ui/templates/index.html` (landing) and `home.html` (account page) are
+  confusingly named; consider renaming to `landing.html` and `account.html`.
+- [*] Local `config.ini` still has the unused `[app] development = true`.
+- [*] Agent checkpoint refs under `refs/agents/` in the local repo contain an
+  old database password in history; never use `git push --mirror`.
+
+## Done recently
+
+- Cleaned stale files, changelog rewritten; main.py aligned with the fastapi skill
+- Routes split into routers (pages, admin, endpoints, ws); cookie-user dependencies
+- Moved to PostgreSQL (psycopg pool, per-request connections, plain `def` handlers);
+  compose.yaml with credentials in git-ignored `.env`
+- `utils/create_admin.py` documented (`utils/README.md`, `utils/HOWTO.md`)
+- Sliding login sessions (12 h renewal point, 7-day cap) and login-only `/ws`

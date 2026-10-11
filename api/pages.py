@@ -29,7 +29,7 @@ router = APIRouter(include_in_schema=False)
 def root(request: Request, user: OptionalUserDep) -> Response:
     """Landing page for visitors; logged-in users are redirected to /account."""
     if user is None:
-        return templates.TemplateResponse(request, "index.html")
+        return templates.TemplateResponse(request, "landing.html")
     return RedirectResponse("/account", status_code=status.HTTP_303_SEE_OTHER)
 
 
@@ -104,4 +104,4 @@ def post_logout() -> Response:
 def get_account(
     request: Request, csrf_protect: CsrfDep, user: UserDep
 ) -> Response:
-    return template_response_with_csrf(request, "home.html", {"user": user}, csrf_protect)
+    return template_response_with_csrf(request, "account.html", {"user": user}, csrf_protect)
