@@ -52,3 +52,20 @@ def init_db() -> None:
             )
             """
         )
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS login_failures (
+                id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+                username TEXT NOT NULL,
+                ip TEXT NOT NULL,
+                failed_at TIMESTAMPTZ NOT NULL DEFAULT now()
+            )
+            """
+        )
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS login_failures_ip_user_idx"
+            " ON login_failures (ip, username, failed_at)"
+        )
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS login_failures_failed_at_idx ON login_failures (failed_at)"
+        )

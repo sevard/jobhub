@@ -1,6 +1,6 @@
 import time
-from datetime import datetime, timedelta, timezone
-from typing import Annotated, Literal, Optional, get_args
+from datetime import UTC, datetime, timedelta
+from typing import Annotated, Literal, get_args
 
 import jwt
 from fastapi import Depends, HTTPException, Request, Response, status
@@ -15,11 +15,11 @@ from api.config import (
     ACCESS_TOKEN_REFRESH_SECONDS,
     ALGORITHM,
     AUTH_COOKIE,
+    COOKIE_SECURE,
     SECRET_KEY,
     SESSION_MAX_SECONDS,
 )
 from api.db import DbDep
-
 
 password_hash = PasswordHash.recommended()
 DUMMY_HASH = password_hash.hash("dummypassword")
@@ -91,9 +91,9 @@ def authenticate_user(connection: Connection, username: str, password: str):
 def create_access_token(data: dict, expires_delta: timedelta | None = None):
     to_encode = data.copy()
     if expires_delta:
-        expire = datetime.now(timezone.utc) + expires_delta
+        expire = datetime.now(UTC) + expires_delta
     else:
-        expire = datetime.now(timezone.utc) + timedelta(minutes=15)
+        expire = datetime.now(UTC) + timedelta(minutes=15)
     to_encode.update({"exp": expire})
     encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
     return encoded_jwt
@@ -152,6 +152,7 @@ def set_auth_cookie(response: Response, token: str) -> None:
         max_age=ACCESS_TOKEN_EXPIRE_SECONDS,
         httponly=True,
         samesite="lax",
+        secure=COOKIE_SECURE,
     )
 
 
@@ -252,7 +253,7 @@ AdminDep = Annotated[UserInDB, Depends(get_admin_from_cookie)]
 
 def create_user(
     connection: Connection, username: str, password: str, role: Role = "driver"
-) -> Optional[int]:
+) -> int | None:
     """Create a user; return its id, or None if the username is taken.
 
     Only trusted code (the create_admin script) may pass a role; the signup

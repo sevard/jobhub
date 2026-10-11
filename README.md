@@ -80,6 +80,7 @@ The app entrypoint (`api.main:app`) is declared under `[tool.fastapi]` in
 | --- | --- | --- |
 | `secret_key` | `config.ini` `[auth]` | Signs the login tokens |
 | `csrf_secret` | `config.ini` `[auth]`, or the `CSRF_SECRET` environment variable | Signs the CSRF tokens of the forms |
+| `secure_cookies` | `config.ini` `[auth]`, or the `SECURE_COOKIES` environment variable | `true` adds the `Secure` flag to the login and CSRF cookies; set it when serving over HTTPS (default `false`) |
 | `url`, `test_url` | `config.ini` `[database]`, or `DATABASE_URL` / `TEST_DATABASE_URL` | PostgreSQL connection URLs |
 
 The settings are read from `config.ini` in the project root. `config.ini` is
@@ -127,6 +128,16 @@ cookie.
   Bearer tokens from `POST /token` are not renewed.
 - Sign-up and log-in forms that fail validation are shown again with an error,
   and the log-in page gives the same generic message for any failure.
+- Failed logins are rate-limited, for `POST /login` and `POST /token` alike: 5
+  failures for the same username from the same address, or 20 from one address,
+  within 15 minutes block that address (HTTP 429 with a `Retry-After` header).
+  A blocked attempt is refused before the password is checked, whether or not the
+  username exists, so the limit reveals nothing about accounts. It is per client, so
+  one person cannot lock another out, and a successful login clears that
+  client's failures. The counts are stored in the `login_failures` table, so every
+  worker shares them. Behind a reverse proxy, start uvicorn with the proxy's
+  address in `--forwarded-allow-ips`; otherwise every client looks like the proxy.
+  The limits are in [api/config.py](api/config.py).
 - Accounts have a `disabled` flag. Disabled accounts can still log in and use
   their account page.
 
@@ -215,6 +226,8 @@ authentication, tokens, roles, the `create_admin` tool, the current-user
 dependencies, the sign-up, log-in and log-out routes, the account page, `/token`
 and `/api/health`.
 
+`tests/test_ratelimit.py` covers the login rate limit and the `Secure` cookie setting.
+
 `tests/test_rides.py` covers ride request storage and the admin dashboard: access
 control, creating a ride, validation and CSRF.
 
@@ -233,6 +246,7 @@ api/
   ws.py        WebSocket endpoint and ConnectionManager
   auth.py      Password hashing, JWT tokens, user lookup and creation, role checks
   rides.py     Ride request storage (create and list)
+  ratelimit.py Failed-login counting and blocking
   config.py    Shared settings: paths, templates, cookie, token and CSRF values
   db.py        PostgreSQL connection pool, per-request connection dependency, table setup
   forms.py     Sign-up, log-in and ride request form models, CSRF form helpers, and the signup/login page helper

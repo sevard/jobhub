@@ -29,6 +29,17 @@ if not DATABASE_URL:
         f"Set [database] url in {CONFIG_PATH} (see config.ini.example) or the DATABASE_URL variable."
     )
 
+# True when the site is served over HTTPS: the auth and CSRF cookies then carry the Secure flag
+# and are never sent over plain HTTP. Leave it false for local development over http://.
+COOKIE_SECURE = (
+    os.getenv("SECURE_COOKIES") or _config.get("auth", "secure_cookies", fallback="false")
+).strip().lower() in {"1", "true", "yes", "on"}
+
+# Failed logins are counted per client IP and username; the limits apply within the window
+LOGIN_MAX_FAILURES_PER_USER_AND_IP = 5
+LOGIN_MAX_FAILURES_PER_IP = 20
+LOGIN_FAILURE_WINDOW_SECONDS = 15 * 60
+
 AUTH_COOKIE = "auth_token"
 ACCESS_TOKEN_EXPIRE_SECONDS = 60 * 60 * 24  # 24 hours
 # A cookie token with less than this left is replaced by a fresh one on the next page request

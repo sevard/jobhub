@@ -50,7 +50,7 @@ class DatabaseTestCase(unittest.TestCase):
     def setUp(self):
         db.init_db()
         with db.pool.connection() as connection:
-            connection.execute("TRUNCATE rides, users RESTART IDENTITY")
+            connection.execute("TRUNCATE rides, users, login_failures RESTART IDENTITY")
         self.connection = self.enterContext(db.pool.connection())
 
     def stored_user(self, username):
@@ -230,7 +230,7 @@ class TokenTests(DatabaseTestCase):
     def test_default_expiry_is_fifteen_minutes(self):
         token = auth.create_access_token({"sub": "alice"})
         payload = auth.jwt.decode(token, auth.SECRET_KEY, algorithms=[auth.ALGORITHM])
-        remaining = payload["exp"] - auth.datetime.now(auth.timezone.utc).timestamp()
+        remaining = payload["exp"] - auth.datetime.now(auth.UTC).timestamp()
 
         self.assertTrue(14 * 60 < remaining <= 15 * 60)
 

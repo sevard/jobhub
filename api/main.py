@@ -1,5 +1,4 @@
 import logging
-
 from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping
 from contextlib import asynccontextmanager
 
@@ -22,6 +21,7 @@ from api.auth import (
 )
 from api.config import (
     AUTH_COOKIE,
+    COOKIE_SECURE,
     CSRF_COOKIE_SAMESITE,
     CSRF_SECRET,
     CSRF_TOKEN_KEY,
@@ -29,7 +29,6 @@ from api.config import (
 )
 from api.db import init_db, pool
 from api.forms import RIDE_LOCATION_MAX_LENGTH, RIDE_NOTES_MAX_LENGTH, _auth_page
-
 
 logging.basicConfig(level=logging.INFO)
 
@@ -48,10 +47,11 @@ app = FastAPI(title="Ride Request Board", lifespan=lifespan)
 
 
 @CsrfProtect.load_config
-def get_csrf_config() -> list[tuple[str, str]]:
+def get_csrf_config() -> list[tuple[str, str | bool]]:
     return [
         ("secret_key", CSRF_SECRET),
         ("cookie_samesite", CSRF_COOKIE_SAMESITE),
+        ("cookie_secure", COOKIE_SECURE),
         ("token_key", CSRF_TOKEN_KEY),
     ]
 

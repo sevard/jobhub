@@ -5,8 +5,12 @@ secret_key = change-me
 # Key used to sign the CSRF tokens of the forms; generate it the same way. Keep it
 # fixed, or forms that are open during a restart stop working. The CSRF_SECRET
 # environment variable overrides it.
-CSRF secret: `CSRF_SECRET` is random per start, so forms break after a
-  restart or across workers. Move it into `config.ini`.
+csrf_secret = change-me
+# Set to true when the site is served over HTTPS: the login and CSRF cookies then carry
+# the Secure flag, and browsers never send them over plain http. Keep it false for local
+# http:// development (forms would fail with a CSRF error). The SECURE_COOKIES
+# environment variable overrides it.
+secure_cookies = false
 
 [database]
 # PostgreSQL connection URLs; replace POSTGRES_USER and POSTGRES_PASSWORD with the values from .env.
