@@ -32,7 +32,7 @@ Last updated: 2026-10-11 (main at 5eb6f06, branch step_9_add_read_rides).
 - [*] CSRF secret: `CSRF_SECRET` is random per start, so forms break after a
   restart or across workers. Move it into `config.ini`.
 - [*] Cookie `Secure` flag when served over HTTPS; rate-limit login attempts.
-- [ ] `/ws` Origin check (reject cross-origin handshakes).
+- [*] `/ws` Origin check (reject cross-origin handshakes).
 - [ ] Friendly error when the database is unreachable (currently a
   `PoolTimeout` traceback, also in `utils/create_admin.py`).
 - [ ] Dev tooling: add `ruff` and a type checker as dev dependencies (now run

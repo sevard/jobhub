@@ -1061,6 +1061,65 @@ class WebSocketTests(WebTestCase):
         self.assertEqual(len(ws.manager.active_connections), 0)
 
 
+class WebSocketOriginTests(WebTestCase):
+    """/ws refuses handshakes from other sites, so a visitor's cookie cannot be used from there."""
+
+    def setUp(self):
+        super().setUp()
+        auth.create_user(self.connection, "alice", PASSWORD)
+        self.login()
+
+    def connect(self, origin):
+        headers = {} if origin is None else {"Origin": origin}
+        return self.client.websocket_connect("/ws", headers=headers)
+
+    def assert_refused(self, origin):
+        with self.assertRaises(WebSocketDisconnect) as caught:
+            with self.connect(origin):
+                pass
+        self.assertEqual(caught.exception.code, 1008)
+        self.assertEqual(len(ws.manager.active_connections), 0)
+
+    def test_same_origin_is_accepted_whatever_the_case_or_scheme(self):
+        # the test client sends Host: testserver
+        for origin in ("http://testserver", "HTTP://TestServer", "https://testserver", "http://testserver/"):
+            with self.subTest(origin=origin):
+                with self.connect(origin):
+                    self.assertEqual(len(ws.manager.active_connections), 1)
+
+    def test_requests_without_an_origin_are_accepted(self):
+        with self.connect(None):
+            self.assertEqual(len(ws.manager.active_connections), 1)
+
+    def test_other_sites_are_refused_even_with_a_valid_login(self):
+        for origin in (
+            "https://evil.example",
+            "http://testserver.evil.example",
+            "http://evil.example/testserver",
+            "http://testserver@evil.example",
+            "http://testserver:8080",
+            "null",
+            "",
+            "not a url",
+        ):
+            with self.subTest(origin=origin):
+                self.assert_refused(origin)
+
+    def test_a_listed_origin_is_accepted_and_others_are_still_refused(self):
+        with patch.object(ws, "WS_ALLOWED_ORIGINS", frozenset({"https://jobhub.example.com"})):
+            with self.connect("https://JobHub.Example.com/"):
+                self.assertEqual(len(ws.manager.active_connections), 1)
+            self.assert_refused("https://evil.example")
+
+    def test_the_origin_is_checked_before_the_login(self):
+        self.client.cookies.clear()
+
+        with patch.object(ws, "_token_expiry") as lookup:
+            self.assert_refused("https://evil.example")
+
+        lookup.assert_not_called()
+
+
 class HealthTests(unittest.TestCase):
     def test_health_endpoint_reports_ok(self):
         response = TestClient(app).get("/api/health")

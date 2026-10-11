@@ -35,6 +35,16 @@ COOKIE_SECURE = (
     os.getenv("SECURE_COOKIES") or _config.get("auth", "secure_cookies", fallback="false")
 ).strip().lower() in {"1", "true", "yes", "on"}
 
+# Browser origins (scheme://host[:port]) that may open /ws besides the site's own address,
+# for a reverse proxy that changes the Host header. Comma separated; usually empty.
+WS_ALLOWED_ORIGINS = frozenset(
+    origin.strip().lower().rstrip("/")
+    for origin in (
+        os.getenv("WS_ALLOWED_ORIGINS") or _config.get("auth", "ws_allowed_origins", fallback="")
+    ).split(",")
+    if origin.strip()
+)
+
 # Failed logins are counted per client IP and username; the limits apply within the window
 LOGIN_MAX_FAILURES_PER_USER_AND_IP = 5
 LOGIN_MAX_FAILURES_PER_IP = 20

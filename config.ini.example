@@ -11,6 +11,13 @@ csrf_secret = change-me
 # http:// development (forms would fail with a CSRF error). The SECURE_COOKIES
 # environment variable overrides it.
 secure_cookies = false
+# Extra browser origins allowed to open the /ws WebSocket. The site's own address is always
+# allowed, so leave this empty unless a reverse proxy changes the Host header.
+# Separate several origins with commas. Each one is a full origin: the scheme, and the port
+# if it is not the default (http and https are separate entries; wildcards are not supported):
+#   ws_allowed_origins = https://jobhub.example.com, https://admin.example.com, http://192.168.1.20:8080
+# The WS_ALLOWED_ORIGINS environment variable overrides it.
+ws_allowed_origins =
 
 [database]
 # PostgreSQL connection URLs; replace POSTGRES_USER and POSTGRES_PASSWORD with the values from .env.

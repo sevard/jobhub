@@ -32,7 +32,7 @@ Code layout:
 - Use Python 3.14+ as declared in pyproject.toml.
 - Always use uv for Python package management and project commands.
 - Backend entrypoint: `api.main:app` (declared under `[tool.fastapi]` in pyproject.toml).
-- Before the first run, copy `config.ini.example` to `config.ini` (set `secret_key`, `csrf_secret`, `secure_cookies` and the database user and password) and `.env.example` to `.env` (same user and password). Never commit `config.ini` or put secrets in source code.
+- Before the first run, copy `config.ini.example` to `config.ini` (set `secret_key`, `csrf_secret`, `secure_cookies`, optionally `ws_allowed_origins`, and the database user and password) and `.env.example` to `.env` (same user and password). Never commit `config.ini` or put secrets in source code.
 - Start PostgreSQL first with `docker compose up -d --wait`.
 - Start the app with `uv run fastapi run --port 8080`. In development use hot reload: `uv run fastapi dev --port 8080`.
 - Then open http://127.0.0.1:8080/ (landing page), http://127.0.0.1:8080/signup, http://127.0.0.1:8080/login or http://127.0.0.1:8080/account.
@@ -50,7 +50,7 @@ Code layout:
 - Pages read the logged-in user from the `auth_token` cookie with dependencies in `api/auth.py`: `OptionalUserDep` (the user or `None`, for `/` and `/login`) and `UserDep` (303 to `/login` when logged out, for `/account`). Logged-in requests to `/` and `/login` are redirected to `/account`. Do not call `get_current_user` by hand or wrap it in `try/except`; the bearer-token `get_current_user` is for API routes.
 - Group routes in `APIRouter`s with `prefix`, `tags` and shared dependencies on the router, and register them in `api/main.py`.
 - Serve pages with `Jinja2Templates` and Jinja2 templates (including loops/conditionals) rather than hand-built HTML strings. `ui/static` is mounted at `/ui/static` for CSS/JS/icon assets only; do not serve pages from it.
-- `/ws` is a receive-only event stream: it must never accept or store client input. It already requires a logged-in user (the `auth_token` cookie is checked before the handshake is accepted, with a short-lived database connection, never one held for the life of the socket) and closes with code 1008 when the token expires. When job events are added, broadcast through `ConnectionManager`.
+- `/ws` is a receive-only event stream: it must never accept or store client input. It already requires a logged-in user (the `Origin` header must match the request's `Host`, or be in `WS_ALLOWED_ORIGINS` from `[auth] ws_allowed_origins` / `WS_ALLOWED_ORIGINS`, and the `auth_token` cookie is checked, both before the handshake is accepted, with a short-lived database connection, never one held for the life of the socket) and closes with code 1008 when the token expires. When job events are added, broadcast through `ConnectionManager`.
 
 ## Planned features (build toward these)
 - Admin edits and cancels ride requests through the admin dashboard (creating is done; the earlier `dispatcher` role is the admin).

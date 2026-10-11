@@ -80,6 +80,7 @@ The app entrypoint (`api.main:app`) is declared under `[tool.fastapi]` in
 | --- | --- | --- |
 | `secret_key` | `config.ini` `[auth]` | Signs the login tokens |
 | `csrf_secret` | `config.ini` `[auth]`, or the `CSRF_SECRET` environment variable | Signs the CSRF tokens of the forms |
+| `ws_allowed_origins` | `config.ini` `[auth]`, or the `WS_ALLOWED_ORIGINS` environment variable | Extra browser origins allowed to open `/ws`, comma separated; empty by default (see [WebSocket](#websocket)) |
 | `secure_cookies` | `config.ini` `[auth]`, or the `SECURE_COOKIES` environment variable | `true` adds the `Secure` flag to the login and CSRF cookies; set it when serving over HTTPS (default `false`) |
 | `url`, `test_url` | `config.ini` `[database]`, or `DATABASE_URL` / `TEST_DATABASE_URL` | PostgreSQL connection URLs |
 
@@ -206,8 +207,15 @@ first, with an Available column.
 ## WebSocket
 
 `/ws` accepts a connection only from a logged-in user, using the `auth_token`
-cookie: anyone else is refused (the handshake is closed with code 1008, which
-browsers see as an HTTP 403). It keeps the connection open and ignores anything
+cookie, and only from this site's own pages: anyone else is refused (the
+handshake is closed with code 1008, which browsers see as an HTTP 403). The
+`Origin` header that browsers send must have the same host as the `Host` header
+of the request (the scheme is ignored, since a TLS proxy changes it), or be
+listed in `ws_allowed_origins`; a page on another site therefore cannot open the
+stream with a visitor's cookie. Clients that send no `Origin` header, such as
+scripts, are not browsers and only need the cookie. If a reverse proxy rewrites the
+`Host` header, add the public origin (for example `https://jobhub.example.com`)
+to `ws_allowed_origins`. It keeps the connection open and ignores anything
 the client sends. The connection is closed with code 1008 and the reason
 `Session expired` when the login token expires, so a client should reload the
 page, which renews or redirects to the login page, instead of reconnecting
