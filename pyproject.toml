@@ -17,3 +17,16 @@ dependencies = [
 
 [tool.fastapi]
 entrypoint = "api.main:app"
+
+[dependency-groups]
+dev = [
+    "ruff>=0.17.0",
+    "ty>=0.0.86",
+]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "B", "UP", "I"]
+
+[tool.ruff.lint.per-file-ignores]
+# tests.testdb must be imported before any api module, so imports there stay in that order
+"tests/*" = ["E402", "I001"]

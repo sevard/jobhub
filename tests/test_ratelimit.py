@@ -18,6 +18,7 @@ import api.config as config  # noqa: E402
 import api.pages as pages  # noqa: E402
 import api.ratelimit as ratelimit  # noqa: E402
 import tests.test_auth as base  # noqa: E402
+from tests.helpers import present, scalar  # noqa: E402
 from api.config import AUTH_COOKIE  # noqa: E402
 from api.main import app  # noqa: E402
 from fastapi import Response  # noqa: E402
@@ -30,7 +31,7 @@ WINDOW = config.LOGIN_FAILURE_WINDOW_SECONDS
 
 
 class LoginFailureStorageTests(base.DatabaseTestCase):
-    def fail(self, username="alice", ip="10.0.0.1", times=1):
+    def record_failures(self, username="alice", ip="10.0.0.1", times=1):
         for _ in range(times):
             ratelimit.record_login_failure(self.connection, username, ip)
 
@@ -49,31 +50,31 @@ class LoginFailureStorageTests(base.DatabaseTestCase):
         self.assertEqual(self.retry_after(), 0)
 
     def test_blocked_only_once_the_limit_is_reached(self):
-        self.fail(times=USER_LIMIT - 1)
+        self.record_failures(times=USER_LIMIT - 1)
         self.assertEqual(self.retry_after(), 0)
 
-        self.fail()
+        self.record_failures()
 
         self.assertGreater(self.retry_after(), 0)
         self.assertLessEqual(self.retry_after(), WINDOW + 1)
 
     def test_username_is_matched_ignoring_case_and_spaces(self):
-        self.fail(username="Alice ", times=USER_LIMIT)
+        self.record_failures(username="Alice ", times=USER_LIMIT)
 
         self.assertGreater(self.retry_after(username="alice"), 0)
 
     def test_other_usernames_and_other_ips_are_not_blocked(self):
-        self.fail(times=USER_LIMIT)
+        self.record_failures(times=USER_LIMIT)
 
         self.assertEqual(self.retry_after(username="bob"), 0)
         self.assertEqual(self.retry_after(ip="10.0.0.2"), 0)
 
     def test_one_ip_is_blocked_for_every_username_at_the_ip_limit(self):
         for number in range(IP_LIMIT - 1):
-            self.fail(username=f"user{number}")
+            self.record_failures(username=f"user{number}")
         self.assertEqual(self.retry_after(username="someone_new"), 0)
 
-        self.fail(username="one_more")
+        self.record_failures(username="one_more")
 
         self.assertGreater(self.retry_after(username="someone_new"), 0)
         self.assertEqual(self.retry_after(username="someone_new", ip="10.0.0.2"), 0)
@@ -93,7 +94,7 @@ class LoginFailureStorageTests(base.DatabaseTestCase):
     def test_extra_failures_extend_the_block(self):
         for _ in range(USER_LIMIT):
             self.add_failure_aged(timedelta(seconds=WINDOW - 60))
-        self.fail()
+        self.record_failures()
 
         # six failures: the second oldest has to age out, which is also about a minute away
         self.assertAlmostEqual(self.retry_after(), 61, delta=3)
@@ -101,27 +102,27 @@ class LoginFailureStorageTests(base.DatabaseTestCase):
     def test_recording_a_failure_removes_expired_rows(self):
         self.add_failure_aged(timedelta(seconds=WINDOW + 60), username="old")
 
-        self.fail(username="new")
+        self.record_failures(username="new")
 
         usernames = [row[0] for row in self.connection.execute(
             "SELECT username FROM login_failures").fetchall()]
         self.assertEqual(usernames, ["new"])
 
     def test_clearing_forgets_only_that_client_and_username(self):
-        self.fail(times=USER_LIMIT)
-        self.fail(username="bob", ip="10.0.0.1")
-        self.fail(ip="10.0.0.2")
+        self.record_failures(times=USER_LIMIT)
+        self.record_failures(username="bob", ip="10.0.0.1")
+        self.record_failures(ip="10.0.0.2")
 
         ratelimit.clear_login_failures(self.connection, "alice", "10.0.0.1")
 
         self.assertEqual(self.retry_after(), 0)
-        remaining = self.connection.execute("SELECT count(*) FROM login_failures").fetchone()[0]
+        remaining = scalar(self.connection, "SELECT count(*) FROM login_failures")
         self.assertEqual(remaining, 2)
 
     def test_very_long_usernames_are_shortened_in_the_key(self):
-        self.fail(username="x" * 5000)
+        self.record_failures(username="x" * 5000)
 
-        stored = self.connection.execute("SELECT username FROM login_failures").fetchone()[0]
+        stored = scalar(self.connection, "SELECT username FROM login_failures")
         self.assertEqual(len(stored), 64)
 
 
@@ -168,7 +169,7 @@ class LoginRateLimitTests(base.WebTestCase):
     def test_a_blocked_attempt_is_not_counted_again(self):
         self.wrong_logins(USER_LIMIT + 3)
 
-        count = self.connection.execute("SELECT count(*) FROM login_failures").fetchone()[0]
+        count = scalar(self.connection, "SELECT count(*) FROM login_failures")
         self.assertEqual(count, USER_LIMIT)
 
     def test_a_successful_login_clears_the_failures(self):
@@ -189,7 +190,7 @@ class LoginRateLimitTests(base.WebTestCase):
     def test_the_same_username_from_another_address_still_logs_in(self):
         self.wrong_logins(USER_LIMIT)
         other = TestClient(app, follow_redirects=False, client=("203.0.113.9", 5000))
-        token = re.search(base.CSRF_FIELD, other.get("/login").text).group(1)
+        token = present(re.search(base.CSRF_FIELD, other.get("/login").text)).group(1)
 
         response = other.post(
             "/login", data={"csrf_token": token, "username": "alice", "password": PASSWORD})
@@ -205,7 +206,7 @@ class LoginRateLimitTests(base.WebTestCase):
     def test_invalid_form_input_is_not_counted(self):
         self.login(username="a", password="x")
 
-        count = self.connection.execute("SELECT count(*) FROM login_failures").fetchone()[0]
+        count = scalar(self.connection, "SELECT count(*) FROM login_failures")
         self.assertEqual(count, 0)
 
 

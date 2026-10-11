@@ -35,7 +35,7 @@ Last updated: 2026-10-11 (main at 5eb6f06, branch step_9_add_read_rides).
 - [*] `/ws` Origin check (reject cross-origin handshakes).
 - [ ] Friendly error when the database is unreachable (currently a
   `PoolTimeout` traceback, also in `utils/create_admin.py`).
-- [ ] Dev tooling: add `ruff` and a type checker as dev dependencies (now run
+- [*] Dev tooling: add `ruff` and a type checker as dev dependencies (now run
   through `uvx ruff`).
 - [ ] Dockerize the app: `Dockerfile` and an `app` service in `compose.yaml`
   (then update `utils/HOWTO.md`: host `db`, run the tool in the container).

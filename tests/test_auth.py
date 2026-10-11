@@ -16,6 +16,7 @@ if str(BASE) not in sys.path:
     sys.path.insert(0, str(BASE))
 
 import tests.testdb  # noqa: E402,F401  (must come before any api import)
+from tests.helpers import present, scalar  # noqa: E402
 import api.auth as auth  # noqa: E402
 import api.ws as ws  # noqa: E402
 import utils.create_admin as create_admin  # noqa: E402
@@ -126,7 +127,7 @@ class UserStorageTests(DatabaseTestCase):
         auth.create_user(self.connection, "alice", PASSWORD)
 
         self.assertIsNone(auth.create_user(self.connection, "ALICE", "another-password"))
-        count = self.connection.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+        count = scalar(self.connection, "SELECT COUNT(*) FROM users")
         self.assertEqual(count, 1)
 
     def test_create_user_with_empty_password_raises(self):
@@ -136,7 +137,7 @@ class UserStorageTests(DatabaseTestCase):
     def test_lookup_returns_user_or_none(self):
         auth.create_user(self.connection, "alice", PASSWORD)
 
-        user = auth._get_user_by_username(self.connection, "alice")
+        user = present(auth._get_user_by_username(self.connection, "alice"))
         self.assertEqual(user.username, "alice")
         self.assertFalse(user.disabled)
         self.assertIsNone(auth._get_user_by_username(self.connection, "nobody"))
@@ -183,7 +184,7 @@ class TokenTests(DatabaseTestCase):
     def test_token_round_trips_to_the_user(self):
         token = auth.create_access_token({"sub": "alice"})
 
-        self.assertEqual(auth.get_user_from_token(self.connection, token).username, "alice")
+        self.assertEqual(present(auth.get_user_from_token(self.connection, token)).username, "alice")
 
     def test_session_token_lasts_24_hours_and_records_the_login_time(self):
         token = auth.create_session_token("alice")
@@ -257,13 +258,13 @@ class CurrentUserDependencyTests(DatabaseTestCase):
                     caught.exception.headers, {"WWW-Authenticate": "Bearer"})
 
     def test_get_current_active_user_allows_enabled_user(self):
-        user = auth._get_user_by_username(self.connection, "alice")
+        user = present(auth._get_user_by_username(self.connection, "alice"))
 
         self.assertIs(auth.get_current_active_user(user), user)
 
     def test_get_current_active_user_rejects_disabled_user(self):
         self.disable("alice")
-        user = auth._get_user_by_username(self.connection, "alice")
+        user = present(auth._get_user_by_username(self.connection, "alice"))
 
         with self.assertRaises(HTTPException) as caught:
             auth.get_current_active_user(user)
@@ -272,23 +273,23 @@ class CurrentUserDependencyTests(DatabaseTestCase):
 
 class RoleTests(DatabaseTestCase):
     def role_of(self, username):
-        return self.connection.execute(
-            "SELECT role FROM users WHERE username = %s", (username,)).fetchone()[0]
+        return scalar(
+            self.connection, "SELECT role FROM users WHERE username = %s", (username,))
 
     def test_users_are_drivers_by_default(self):
         auth.create_user(self.connection, "alice", PASSWORD)
 
         self.assertEqual(self.role_of("alice"), "driver")
-        self.assertEqual(auth._get_user_by_username(self.connection, "alice").role, "driver")
+        self.assertEqual(present(auth._get_user_by_username(self.connection, "alice")).role, "driver")
 
     def test_trusted_code_can_create_an_admin(self):
         auth.create_user(self.connection, "boss", PASSWORD, role="admin")
 
-        self.assertEqual(auth._get_user_by_username(self.connection, "boss").role, "admin")
+        self.assertEqual(present(auth._get_user_by_username(self.connection, "boss")).role, "admin")
 
     def test_unknown_roles_are_rejected(self):
         with self.assertRaises(ValueError):
-            auth.create_user(self.connection, "alice", PASSWORD, role="superuser")
+            auth.create_user(self.connection, "alice", PASSWORD, role="superuser")  # ty: ignore[invalid-argument-type]
         self.assertIsNone(self.stored_user("alice"))
 
     def test_database_constraint_rejects_unknown_roles(self):
@@ -307,8 +308,8 @@ class RoleTests(DatabaseTestCase):
     def test_role_dependencies_allow_only_the_matching_role(self):
         auth.create_user(self.connection, "alice", PASSWORD)
         auth.create_user(self.connection, "boss", PASSWORD, role="admin")
-        driver = auth._get_user_by_username(self.connection, "alice")
-        admin = auth._get_user_by_username(self.connection, "boss")
+        driver = present(auth._get_user_by_username(self.connection, "alice"))
+        admin = present(auth._get_user_by_username(self.connection, "boss"))
 
         self.assertIs(auth.get_current_driver(driver), driver)
         self.assertIs(auth.get_current_admin(admin), admin)
@@ -324,9 +325,9 @@ class RoleTests(DatabaseTestCase):
         auth.create_user(self.connection, "alice", PASSWORD)
         token = auth.create_access_token({"sub": "alice", "role": "admin"})
 
-        self.assertEqual(auth.get_user_from_token(self.connection, token).role, "driver")
+        self.assertEqual(present(auth.get_user_from_token(self.connection, token)).role, "driver")
         auth.set_user_role(self.connection, "alice", "admin")
-        self.assertEqual(auth.get_user_from_token(self.connection, token).role, "admin")
+        self.assertEqual(present(auth.get_user_from_token(self.connection, token)).role, "admin")
 
 
 class CreateAdminTests(DatabaseTestCase):
@@ -448,7 +449,7 @@ class WebTestCase(DatabaseTestCase):
 
     def csrf_token(self, page="/login"):
         match = CSRF_FIELD.search(self.client.get(page).text)
-        self.assertIsNotNone(match)
+        assert match is not None
         return match.group(1)
 
     def post_form(self, url, page=None, **fields):
@@ -497,7 +498,7 @@ class SignupRouteTests(WebTestCase):
     def test_signup_always_creates_a_driver(self):
         self.signup()
 
-        self.assertEqual(auth._get_user_by_username(self.connection, "alice").role, "driver")
+        self.assertEqual(present(auth._get_user_by_username(self.connection, "alice")).role, "driver")
 
     def test_forged_role_field_in_signup_is_ignored(self):
         for forged in ("admin", "superuser"):
@@ -508,7 +509,7 @@ class SignupRouteTests(WebTestCase):
                     username=username, password=PASSWORD, role=forged)
 
                 self.assertEqual(response.status_code, 303)
-                self.assertEqual(auth._get_user_by_username(self.connection, username).role, "driver")
+                self.assertEqual(present(auth._get_user_by_username(self.connection, username)).role, "driver")
 
     def test_duplicate_username_is_a_conflict_and_keeps_username(self):
         self.signup()
@@ -606,7 +607,7 @@ class LoginRouteTests(WebTestCase):
 
         token = self.client.cookies.get(AUTH_COOKIE)
 
-        self.assertEqual(auth.get_user_from_token(self.connection, token).username, "alice")
+        self.assertEqual(present(auth.get_user_from_token(self.connection, token)).username, "alice")
 
     def test_login_ignores_username_case(self):
         auth.create_user(self.connection, "alice", PASSWORD)
@@ -796,7 +797,7 @@ class TokenEndpointTests(WebTestCase):
         body = response.json()
         self.assertEqual(body["token_type"], "bearer")
         self.assertEqual(
-            auth.get_user_from_token(self.connection, body["access_token"]).username, "alice")
+            present(auth.get_user_from_token(self.connection, body["access_token"])).username, "alice")
 
     def test_wrong_credentials_are_unauthorized(self):
         for data in (
@@ -874,7 +875,7 @@ class SlidingSessionTests(WebTestCase):
         new = self.renewed_token(response)
         self.assertIsNotNone(new)
         self.assertNotEqual(new, old)
-        self.assertEqual(auth.get_user_from_token(self.connection, new).username, "alice")
+        self.assertEqual(present(auth.get_user_from_token(self.connection, new)).username, "alice")
         claims = self.claims(new)
         self.assertGreater(claims["exp"] - time.time(), 23 * 3600)
         self.assertEqual(claims["auth_time"], self.claims(old)["auth_time"])

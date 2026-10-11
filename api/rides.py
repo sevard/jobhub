@@ -40,4 +40,4 @@ def list_rides(connection: Connection) -> list[Ride]:
         "SELECT id, pickup_location, dropoff_location, pickup_time, notes, created_by, available"
         " FROM rides ORDER BY pickup_time, id"
     ).fetchall()
-    return [Ride(**dict(zip(Ride.model_fields, row))) for row in rows]
+    return [Ride(**dict(zip(Ride.model_fields, row, strict=True))) for row in rows]

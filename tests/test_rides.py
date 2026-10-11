@@ -12,6 +12,7 @@ import psycopg  # noqa: E402
 import api.auth as auth  # noqa: E402
 import api.rides as rides  # noqa: E402
 import tests.test_auth as base  # noqa: E402
+from tests.helpers import scalar  # noqa: E402
 
 PASSWORD = base.PASSWORD
 VALID_RIDE = {
@@ -70,7 +71,7 @@ class RideStorageTests(base.DatabaseTestCase):
         self.create()
 
         self.assertIs(
-            self.connection.execute("SELECT available FROM rides").fetchone()[0], True)
+            scalar(self.connection, "SELECT available FROM rides"), True)
         self.connection.execute("UPDATE rides SET available = FALSE")
         self.assertFalse(rides.list_rides(self.connection)[0].available)
 

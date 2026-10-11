@@ -42,3 +42,18 @@ uv run python -m unittest tests.test_auth.LoginRouteTests.test_disabled_user_can
 ```
 
 The tests need PostgreSQL (`docker compose up -d --wait`) and use the separate `jobhub_test` database, so they never read or change the development data. Set `[database] test_url` in `config.ini` (or `TEST_DATABASE_URL`) to use another server; its database name must end in `_test`.
+
+## Linting and type checking
+
+`ruff` (linter) and `ty` (type checker) are dev dependencies, installed by
+`uv sync`. Run both from the project root:
+
+```bash
+uv run ruff check          # lint; add --fix to apply the safe fixes
+uv run ty check            # type check
+```
+
+The ruff rules are set under `[tool.ruff.lint]` in `pyproject.toml`. In `tests/`
+the import-order and late-import rules are off, because `tests.testdb` must be
+imported before any `api` module so the tests use the test database. Do not
+let a tool sort those imports.
