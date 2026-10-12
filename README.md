@@ -178,11 +178,11 @@ An admin creates a ride request on the dashboard at `/admin`. Each ride request 
 | Drop-off location | Required, up to 200 characters |
 | Pickup date and time | Required, a local date and time without a time zone (the form uses a browser date-time picker) |
 | Notes | Optional, up to 1024 characters |
-| Available | Not on the form: set automatically, `true` for a new ride request (a ride a driver can still take) |
+| Status | Not on the form: a new ride request is `open`. It can later be `taken` (by a driver, recorded with who and when) or `cancelled` |
 
 Leading and trailing spaces are trimmed. The ride is also stored with the id of
 the admin who created it. The dashboard lists all ride requests, earliest pickup
-first, with an Available column.
+first, with a Status column: an `open` ride, a `taken` ride with the driver who took it, or a `cancelled` ride. Nothing changes a ride's status yet; taking and cancelling come next.
 
 - `GET /admin` and `POST /admin/rides` are for admins only. Logged-out visitors are
   redirected to `/login`, and drivers get a 403.

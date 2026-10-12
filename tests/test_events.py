@@ -1,5 +1,6 @@
 import asyncio
 import json
+from typing import Any, cast
 from unittest.mock import patch
 
 import pytest
@@ -112,7 +113,7 @@ class ListenerTests:
     def test_events_reach_the_connected_clients_through_the_manager(self):
         manager = ws.ConnectionManager()
         first, second = FakeWebSocket(), FakeWebSocket()
-        manager.active_connections.update({first, second})  # ty: ignore[invalid-argument-type]
+        manager.active_connections.update(cast(Any, {first, second}))  # fakes stand in for sockets
 
         async def scenario():
             task = await self.start(manager.broadcast)

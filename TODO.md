@@ -11,7 +11,7 @@ Last updated: 2026-10-11 (main at 5eb6f06, branch step_9_add_read_rides).
 
 ## 1. Core feature: drivers taking rides
 
-- [ ] Ride statuses in `api/db.py`: replace the `available` boolean with a
+- [*] Ride statuses in `api/db.py`: replace the `available` boolean with a
   `status` column (`open`, `taken`, `cancelled`) plus `taken_by` and `taken_at`.
   Needs a database recreate (`docker compose down -v`, then `up -d --wait`).
 - [ ] Read endpoint, login required (401 otherwise). Suggest `GET /api/rides`

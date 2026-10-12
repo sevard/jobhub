@@ -62,17 +62,90 @@ class RideStorageTests(DatabaseMixin):
         assert ride.notes == "One bag"
         assert ride.created_by == self.admin_id
 
-    def test_new_rides_are_available(self):
+    def test_new_rides_are_open_and_not_taken(self):
         self.create()
 
-        assert rides.list_rides(self.connection)[0].available
+        [ride] = rides.list_rides(self.connection)
+        assert ride.status == "open"
+        assert ride.taken_by is None
+        assert ride.taken_by_username is None
+        assert ride.taken_at is None
 
-    def test_availability_is_stored_as_a_real_boolean_column(self):
+    def take(self, ride_id, driver_id):
+        self.connection.execute(
+            "UPDATE rides SET status = 'taken', taken_by = %s, taken_at = now() WHERE id = %s",
+            (driver_id, ride_id),
+        )
+
+    def test_a_taken_ride_shows_who_took_it_and_when(self):
+        auth.create_user(self.connection, "alice", PASSWORD)
+        driver_id = user_id(self.connection, "alice")
+        ride_id = self.create()
+
+        self.take(ride_id, driver_id)
+
+        [ride] = rides.list_rides(self.connection)
+        assert ride.status == "taken"
+        assert ride.taken_by == driver_id
+        assert ride.taken_by_username == "alice"
+        assert ride.taken_at is not None
+
+    def test_a_ride_can_be_cancelled(self):
+        ride_id = self.create()
+
+        self.connection.execute("UPDATE rides SET status = 'cancelled' WHERE id = %s", (ride_id,))
+
+        assert rides.list_rides(self.connection)[0].status == "cancelled"
+
+    def test_an_unknown_status_is_refused_by_the_database(self):
+        ride_id = self.create()
+
+        with pytest.raises(psycopg.errors.CheckViolation):
+            self.connection.execute("UPDATE rides SET status = 'lost' WHERE id = %s", (ride_id,))
+        self.connection.rollback()
+
+    def test_the_status_column_defaults_to_open(self):
         self.create()
 
-        assert scalar(self.connection, "SELECT available FROM rides") is True
-        self.connection.execute("UPDATE rides SET available = FALSE")
-        assert not rides.list_rides(self.connection)[0].available
+        assert scalar(self.connection, "SELECT status FROM rides") == "open"
+
+    @pytest.mark.parametrize(
+        "status, has_driver, has_time",
+        [
+            pytest.param("taken", False, False, id="taken without who and when"),
+            pytest.param("taken", True, False, id="taken without when"),
+            pytest.param("taken", False, True, id="taken without who"),
+            pytest.param("open", True, False, id="open with a driver"),
+            pytest.param("open", False, True, id="open with a time"),
+            pytest.param("cancelled", True, True, id="cancelled with a driver"),
+        ],
+    )
+    def test_who_took_a_ride_is_recorded_exactly_while_it_is_taken(
+        self, status, has_driver, has_time
+    ):
+        auth.create_user(self.connection, "alice", PASSWORD)
+        driver_id = user_id(self.connection, "alice")
+        ride_id = self.create()
+
+        with pytest.raises(psycopg.errors.CheckViolation):
+            self.connection.execute(
+                "UPDATE rides SET status = %s, taken_by = %s,"
+                " taken_at = CASE WHEN %s THEN now() END WHERE id = %s",
+                (status, driver_id if has_driver else None, has_time, ride_id),
+            )
+        self.connection.rollback()
+
+    def test_a_taken_ride_can_return_to_open(self):
+        auth.create_user(self.connection, "alice", PASSWORD)
+        ride_id = self.create()
+        self.take(ride_id, user_id(self.connection, "alice"))
+
+        self.connection.execute(
+            "UPDATE rides SET status = 'open', taken_by = NULL, taken_at = NULL WHERE id = %s",
+            (ride_id,),
+        )
+
+        assert rides.list_rides(self.connection)[0].status == "open"
 
     def test_rides_are_listed_by_pickup_time(self):
         self.create(pickup_location="late", pickup_time=datetime(2030, 3, 1, 9, 0))
@@ -210,27 +283,46 @@ class CreateRideTests(AdminWebMixin):
         [ride] = self.stored_rides()
         assert ride.created_by == user_id(self.connection, "boss")
 
-    def test_new_ride_is_available_and_shown_as_available(self):
+    def test_new_ride_is_open_and_shown_as_open(self):
         self.create_ride()
 
-        assert self.stored_rides()[0].available
-        assert "Available" in self.client.get("/admin").text
-        assert "text-bg-success" in self.client.get("/admin").text
+        assert self.stored_rides()[0].status == "open"
+        page = self.client.get("/admin")
+        assert "Open" in page.text
+        assert "text-bg-success" in page.text
 
-    def test_unavailable_ride_is_shown_as_not_available(self):
+    def test_cancelled_ride_is_shown_as_cancelled(self):
         self.create_ride()
-        self.connection.execute("UPDATE rides SET available = FALSE")
+        self.connection.execute("UPDATE rides SET status = 'cancelled'")
         self.connection.commit()
 
         page = self.client.get("/admin")
 
+        assert "Cancelled" in page.text
         assert "text-bg-secondary" in page.text
         assert "text-bg-success" not in page.text
 
-    def test_available_cannot_be_set_through_the_form(self):
-        self.create_ride(available="false")
+    def test_taken_ride_is_shown_with_the_driver_who_took_it(self):
+        auth.create_user(self.connection, "alice", PASSWORD)
+        self.create_ride()
+        self.connection.execute(
+            "UPDATE rides SET status = 'taken', taken_at = now(),"
+            " taken_by = (SELECT id FROM users WHERE username = 'alice')"
+        )
+        self.connection.commit()
 
-        assert self.stored_rides()[0].available
+        page = self.client.get("/admin")
+
+        assert "Taken" in page.text
+        assert "by alice" in page.text
+        assert "text-bg-primary" in page.text
+
+    def test_the_status_cannot_be_set_through_the_form(self):
+        self.create_ride(status="taken", taken_by="1", taken_at="2030-01-01T00:00")
+
+        [ride] = self.stored_rides()
+        assert ride.status == "open"
+        assert ride.taken_by is None
 
     def test_created_ride_is_listed_on_the_dashboard(self):
         self.create_ride()

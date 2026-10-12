@@ -46,9 +46,19 @@ def init_db() -> None:
                 dropoff_location TEXT NOT NULL,
                 pickup_time TIMESTAMP NOT NULL,
                 notes TEXT NOT NULL DEFAULT '',
-                available BOOLEAN NOT NULL DEFAULT TRUE,
+                status TEXT NOT NULL DEFAULT 'open'
+                    CHECK (status IN ('open', 'taken', 'cancelled')),
+                taken_by INTEGER REFERENCES users(id),
+                taken_at TIMESTAMPTZ,
                 created_by INTEGER NOT NULL REFERENCES users(id),
-                created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                -- who took a ride, and when, is recorded exactly while it is taken
+                CONSTRAINT rides_taken_fields CHECK (
+                    CASE WHEN status = 'taken'
+                        THEN taken_by IS NOT NULL AND taken_at IS NOT NULL
+                        ELSE taken_by IS NULL AND taken_at IS NULL
+                    END
+                )
             )
             """
         )
