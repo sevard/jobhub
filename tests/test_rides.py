@@ -6,7 +6,14 @@ import pytest
 import api.auth as auth
 import api.rides as rides
 from api.config import AUTH_COOKIE
-from tests.helpers import CSRF_FIELD, PASSWORD, DatabaseMixin, WebMixin, scalar
+from tests.helpers import (
+    CSRF_FIELD,
+    PASSWORD,
+    DatabaseMixin,
+    WebMixin,
+    notifications,
+    scalar,
+)
 
 VALID_RIDE = {
     "pickup_location": "Airport",
@@ -113,6 +120,14 @@ class AdminAccessTests(AdminWebMixin):
 
         assert self.client.get("/admin").status_code == 403
 
+    def test_a_forbidden_request_publishes_nothing(self, event_listener):
+        self.login_as("alice", "driver")
+        token = self.csrf_token("/account")
+
+        self.client.post("/admin/rides", data={"csrf_token": token, **VALID_RIDE})
+
+        assert notifications(event_listener, wait=0.3) == []
+
     def test_driver_cannot_create_a_ride(self):
         self.login_as("alice", "driver")
         # A driver cannot load the form, so reuse a token from another page
@@ -180,6 +195,14 @@ class CreateRideTests(AdminWebMixin):
         assert ride.dropoff_location == "Downtown Hotel"
         assert ride.pickup_time == datetime(2030, 1, 15, 14, 30)
         assert ride.notes == "Two passengers, one large bag"
+
+    def test_creating_a_ride_publishes_an_event_with_only_its_id(self, event_listener):
+        self.create_ride()
+
+        [ride] = self.stored_rides()
+        assert notifications(event_listener, count=1) == [
+            f'{{"type":"ride_created","id":{ride.id}}}'
+        ]
 
     def test_ride_records_the_admin_who_created_it(self):
         self.create_ride()
@@ -274,19 +297,27 @@ class InvalidRideTests(AdminWebMixin):
     def _setup(self, _use_client):
         self.login_admin()
 
+    def test_a_rejected_ride_publishes_nothing(self, event_listener):
+        self.assert_rejected(self.create_ride(pickup_location=""))
+
+        assert notifications(event_listener, wait=0.3) == []
+
     def assert_rejected(self, response):
         assert response.status_code == 422
         assert "Enter a pickup and drop-off location" in response.text
         assert self.stored_rides() == []
 
-    @pytest.mark.parametrize("name, overrides", list({
-            "blank pickup": {"pickup_location": ""},
-            "spaces only pickup": {"pickup_location": "   "},
-            "blank drop-off": {"dropoff_location": ""},
-            "spaces only drop-off": {"dropoff_location": "   "},
-            "blank time": {"pickup_time": ""},
-        }.items()))
-    def test_missing_or_blank_required_fields_are_rejected(self, name, overrides):
+    @pytest.mark.parametrize(
+        "overrides",
+        [
+            pytest.param({"pickup_location": ""}, id="blank pickup"),
+            pytest.param({"pickup_location": "   "}, id="spaces only pickup"),
+            pytest.param({"dropoff_location": ""}, id="blank drop-off"),
+            pytest.param({"dropoff_location": "   "}, id="spaces only drop-off"),
+            pytest.param({"pickup_time": ""}, id="blank time"),
+        ],
+    )
+    def test_missing_or_blank_required_fields_are_rejected(self, overrides):
         self.assert_rejected(self.create_ride(**overrides))
 
     @pytest.mark.parametrize("missing", ("pickup_location", "dropoff_location", "pickup_time"))

@@ -27,6 +27,11 @@ def scalar(connection: Connection, query: str, params: tuple = ()):
     return present(connection.execute(query, params).fetchone())[0]  # ty: ignore[invalid-argument-type]
 
 
+def notifications(listener, count=None, wait=1.0):
+    """Event payloads received within `wait` seconds; returns early once `count` have arrived."""
+    return [n.payload for n in listener.notifies(timeout=wait, stop_after=count)]
+
+
 class DatabaseMixin:
     """Gives a test class `self.connection`, on tables emptied before every test."""
 

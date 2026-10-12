@@ -35,14 +35,13 @@ Working now:
 - An admin dashboard at `/admin` where an admin creates ride requests (see
   [Ride requests](#ride-requests)).
 - A bearer-token login endpoint (`POST /token`) and a health check.
-- A `/ws` WebSocket endpoint for logged-in users (see
-  [WebSocket](#websocket)).
+- A `/ws` WebSocket endpoint for logged-in users. A ride created by an admin is
+  announced on it as `{"type": "ride_created", "id": N}` to the clients of every
+  worker (see [WebSocket](#websocket)).
 
 Not implemented yet:
 
 - Editing and cancelling ride requests, and drivers taking or cancelling them.
-- Broadcasting new ride requests over `/ws`: a ride created by an admin is not
-  pushed to anyone yet.
 - The driver pages and live feed, and any read endpoint for ride requests.
 - Limiting visibility to eligible drivers.
 
@@ -200,7 +199,7 @@ first, with an Available column.
 | --- | --- | --- |
 | `GET` | `/api/health` | Health check |
 | `POST` | `/token` | OAuth2 password login; returns a bearer access token |
-| `WS` | `/ws` | WebSocket endpoint (currently no events are sent) |
+| `WS` | `/ws` | WebSocket endpoint for logged-in users; sends `ride_created` and `resync` events |
 
 `/api/info` and `/api/get_jobs` from the earlier version no longer exist.
 
@@ -232,8 +231,18 @@ including the sender, runs a listener that passes each event to
 own database connection, reconnects with a growing delay when it drops, and sends
 the event `{"type": "resync"}` after a reconnect, because notifications that
 arrive while it is disconnected are lost; a client should reload its data when it
-receives `resync`. Nothing publishes ride events yet; that is part of the planned
-work. It works with any number of workers (`fastapi run --workers 4`).
+receives `resync`. It works with any number of workers (`fastapi run --workers 4`).
+
+**Events sent today**
+
+| Event | When | Meaning for a client |
+| --- | --- | --- |
+| `{"type": "ride_created", "id": N}` | An admin creates a ride request | Fetch or add ride `N`. Only the id is sent, never the ride's details. |
+| `{"type": "resync"}` | A worker's listener reconnected to the database | Events may have been missed; reload the data. |
+
+Every connected, logged-in client receives them, admins and drivers alike.
+Limiting them to eligible drivers comes with the driver feed, once "eligible" is
+defined. There is no read endpoint or driver page to act on the events yet.
 
 ## Tests
 

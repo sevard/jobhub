@@ -7,6 +7,7 @@ from psycopg import Connection
 
 from api.auth import AdminDep, UserInDB, get_admin_from_cookie
 from api.db import DbDep
+from api.events import publish_event
 from api.forms import (
     CsrfDep,
     CsrfFormCheck,
@@ -66,7 +67,7 @@ def post_ride(
     admin: AdminDep,
     form: Annotated[RideFormData, Form()],
 ) -> Response:
-    create_ride(
+    ride_id = create_ride(
         connection,
         form.pickup_location,
         form.dropoff_location,
@@ -74,4 +75,7 @@ def post_ride(
         form.notes,
         created_by=admin.id,
     )
+    # Only the id: clients fetch details themselves. Delivered to every worker's clients.
+    publish_event(connection, {"type": "ride_created", "id": ride_id})
+    connection.commit()
     return RedirectResponse("/admin?created=true", status_code=status.HTTP_303_SEE_OTHER)

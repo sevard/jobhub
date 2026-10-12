@@ -2,26 +2,20 @@ import asyncio
 import json
 from unittest.mock import patch
 
-import psycopg
 import pytest
 
 import api.events as events
 import api.ws as ws
-from api.config import DATABASE_URL
-from tests.helpers import DatabaseMixin
+from tests.helpers import DatabaseMixin, notifications
 
 
 class PublishEventTests(DatabaseMixin):
     @pytest.fixture(autouse=True)
-    def _listener(self, _use_connection):
-        """A second connection listening on the channel, like a worker would."""
-        with psycopg.connect(DATABASE_URL, autocommit=True) as listener:
-            listener.execute(f"LISTEN {events.CHANNEL}")
-            self.listener = listener
-            yield
+    def _use_listener(self, _use_connection, event_listener):
+        self.listener = event_listener
 
-    def received(self, wait=1.0):
-        return [n.payload for n in self.listener.notifies(timeout=wait)]
+    def received(self, count=None, wait=1.0):
+        return notifications(self.listener, count, wait)
 
     def test_an_event_is_delivered_once_the_transaction_commits(self):
         events.publish_event(self.connection, {"type": "ride_created", "id": 7})
@@ -30,27 +24,29 @@ class PublishEventTests(DatabaseMixin):
 
         self.connection.commit()
 
-        assert [json.loads(p) for p in self.received()] == [{"type": "ride_created", "id": 7}]
+        assert [json.loads(p) for p in self.received(count=1)] == [
+            {"type": "ride_created", "id": 7}
+        ]
 
     def test_nothing_is_delivered_when_the_transaction_is_rolled_back(self):
         events.publish_event(self.connection, {"type": "ride_created", "id": 7})
 
         self.connection.rollback()
 
-        assert self.received() == []
+        assert self.received(wait=0.3) == []
 
     def test_the_payload_is_compact_json(self):
         events.publish_event(self.connection, {"type": "ride_taken", "id": 1})
         self.connection.commit()
 
-        assert self.received() == ['{"type":"ride_taken","id":1}']
+        assert self.received(count=1) == ['{"type":"ride_taken","id":1}']
 
     def test_an_event_that_is_too_large_is_refused_and_sends_nothing(self):
         with pytest.raises(ValueError):
             events.publish_event(self.connection, {"type": "x", "text": "y" * 8000})
         self.connection.commit()
 
-        assert self.received() == []
+        assert self.received(wait=0.3) == []
 
 
 class FakeWebSocket:

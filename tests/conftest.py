@@ -57,6 +57,19 @@ def connection(clean_database, database):
 
 
 @pytest.fixture
+def event_listener(database):
+    """A connection that listens for published events, as a worker's listener does."""
+    import psycopg
+
+    from api import events
+    from api.config import DATABASE_URL
+
+    with psycopg.connect(DATABASE_URL, autocommit=True) as listener:
+        listener.execute(f"LISTEN {events.CHANNEL}")
+        yield listener
+
+
+@pytest.fixture
 def client(clean_database):
     from fastapi.testclient import TestClient
 

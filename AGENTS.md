@@ -6,10 +6,10 @@ JobHub is a ride-request board for drivers. An admin publishes ride requests and
 The app is in early development. So far it has account handling and ride request creation:
 - sign up, log in and log out, plus a logged-in `/account` page
 - an admin-only `/admin` dashboard where an admin creates ride requests (pickup location, drop-off location, pickup date and time, notes) and sees the list
-- a `/ws` WebSocket endpoint that accepts only logged-in users, but nothing is broadcast yet
+- a `/ws` WebSocket endpoint that accepts only logged-in users and sends `ride_created` (just the ride id) and `resync` events to the clients of every worker
 - `/api/health` and an OAuth2 `POST /token` login
 
-Not implemented yet: editing and cancelling ride requests, drivers taking or cancelling them, broadcasting new ride requests over `/ws`, the driver pages and live feed, and any read endpoint for ride requests. Do not assume those exist.
+Not implemented yet: editing and cancelling ride requests, drivers taking or cancelling them, events for edits, cancellations and taking rides, the driver pages and live feed, and any read endpoint for ride requests. Do not assume those exist.
 
 Code layout:
 - `api/main.py`: FastAPI app setup only: lifespan, CSRF registration and error handler, the `RequestValidationError` handler, cache-header middleware, router registration and the static mount
@@ -51,7 +51,7 @@ Code layout:
 - Pages read the logged-in user from the `auth_token` cookie with dependencies in `api/auth.py`: `OptionalUserDep` (the user or `None`, for `/` and `/login`) and `UserDep` (303 to `/login` when logged out, for `/account`). Logged-in requests to `/` and `/login` are redirected to `/account`. Do not call `get_current_user` by hand or wrap it in `try/except`; the bearer-token `get_current_user` is for API routes.
 - Group routes in `APIRouter`s with `prefix`, `tags` and shared dependencies on the router, and register them in `api/main.py`.
 - Serve pages with `Jinja2Templates` and Jinja2 templates (including loops/conditionals) rather than hand-built HTML strings. `ui/static` is mounted at `/ui/static` for CSS/JS/icon assets only; do not serve pages from it.
-- `/ws` is a receive-only event stream: it must never accept or store client input. It already requires a logged-in user (the `Origin` header must match the request's `Host`, or be in `WS_ALLOWED_ORIGINS` from `[auth] ws_allowed_origins` / `WS_ALLOWED_ORIGINS`, and the `auth_token` cookie is checked, both before the handshake is accepted, with a short-lived database connection, never one held for the life of the socket) and closes with code 1008 when the token expires. Never call `manager.broadcast` directly from a route (it would reach only that worker's clients): call `publish_event(connection, {...})` from `api/events.py` after the change, keep events small (a type and ids), and let the listener broadcast. Clients reload their data on the `resync` event.
+- `/ws` is a receive-only event stream: it must never accept or store client input. It already requires a logged-in user (the `Origin` header must match the request's `Host`, or be in `WS_ALLOWED_ORIGINS` from `[auth] ws_allowed_origins` / `WS_ALLOWED_ORIGINS`, and the `auth_token` cookie is checked, both before the handshake is accepted, with a short-lived database connection, never one held for the life of the socket) and closes with code 1008 when the token expires. Never call `manager.broadcast` directly from a route (it would reach only that worker's clients): call `publish_event(connection, {...})` from `api/events.py` after the change, keep events small (a type and ids), and let the listener broadcast. Clients reload their data on the `resync` event. Events sent today: `ride_created` (`{"type": "ride_created", "id": N}`, published by `POST /admin/rides` after the ride is stored) and `resync`; they go to every logged-in client until the eligible-driver filter exists.
 
 ## Planned features (build toward these)
 - Admin edits and cancels ride requests through the admin dashboard (creating is done; the earlier `dispatcher` role is the admin).
