@@ -1,6 +1,15 @@
 # JobHub TODO
 
-Last updated: 2026-10-11 (main at 5eb6f06, branch step_9_add_read_rides).
+Last updated: 2026-12-06. Earlier context was from main at 5eb6f06, branch
+`step_9_add_read_rides`.
+
+## Suggested next slice
+
+Complete ride statuses, the authenticated `GET /api/rides` endpoint, the driver
+feed with take/cancel forms, and the corresponding WebSocket events. Treat every
+non-disabled driver as eligible for the first end-to-end implementation, keeping
+the eligibility decision in one server-side function so it can be refined
+later.
 
 ## Decision needed first
 
@@ -49,7 +58,7 @@ Last updated: 2026-10-11 (main at 5eb6f06, branch step_9_add_read_rides).
   database URL in `conftest.py` so the `import tests.testdb` ordering rule goes
   away; turn `subTest` loops into `pytest.mark.parametrize`; configure
   `[tool.pytest.ini_options]` in `pyproject.toml`; then change the test command
-  in README.md, HOWTO.md and AGENTS.md to `uv run pytest`. Keep all tests passing.
+  in README.md and AGENTS.md to `uv run pytest`. Keep all tests passing.
 - [ ] Dockerize the app for deployment/testing if still needed. The existing
   Compose service is deliberately PostgreSQL test infrastructure only.
 - [*] Versioned migrations: ordered SQL files under `db/migrations/`, applied
@@ -73,5 +82,5 @@ Last updated: 2026-10-11 (main at 5eb6f06, branch step_9_add_read_rides).
 - Routes split into routers (pages, admin, endpoints, ws); cookie-user dependencies
 - Moved application development to Neon branches; Docker Compose now provides
   only the isolated `jobhub_test` database.
-- `utils/create_admin.py` documented (`utils/README.md`, `utils/HOWTO.md`)
+- `utils/create_admin.py` documented in `utils/README.md`
 - Sliding login sessions (12 h renewal point, 7-day cap) and login-only `/ws`

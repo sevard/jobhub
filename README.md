@@ -282,7 +282,12 @@ defined. There is no read endpoint or driver page to act on the events yet.
 
 ## Tests
 
+First copy any missing Docker credential variables from `.env.example` into the
+existing `.env`; do not replace the file because it also holds Neon values. Then
+start the isolated test database:
+
 ```bash
+docker compose up -d --wait
 uv run pytest -q
 ```
 
@@ -298,12 +303,38 @@ and `/api/health`.
 `tests/test_rides.py` covers ride request storage and the admin dashboard: access
 control, creating a ride, validation and CSRF.
 
+Test setup is in `tests/conftest.py`. It applies migrations, opens one shared
+connection pool for the run, and truncates application tables before each test.
+`tests/helpers.py` provides the test mixins and safe result helpers. Tests that
+differ only by input use `pytest.mark.parametrize`.
+
 All test modules run migrations and then truncate the tables in the Docker
 PostgreSQL `jobhub_test` database. Start it with `docker compose up -d --wait`.
 Set `[database] test_url` in `config.ini` or `TEST_DATABASE_URL`; the database
 name must end in `_test`. `tests/conftest.py` rejects unsafe test database names
 and overrides both `DATABASE_URL` and `DATABASE_URL_UNPOOLED` for the test
 process.
+
+Run targeted checks with:
+
+```bash
+uv run pytest tests/test_auth.py
+uv run pytest tests/test_auth.py::LoginRouteTests
+uv run pytest -k "rate or origin"
+uv run ruff check
+uv run ty check
+```
+
+## Documentation guide
+
+- This file is the user-facing source of truth for setup, operation, behavior,
+  and validation.
+- [utils/README.md](utils/README.md) documents the migration and admin command
+  line tools.
+- [AGENTS.md](AGENTS.md) contains implementation rules and invariants for
+  coding agents.
+- [TODO.md](TODO.md) is the active feature and hardening backlog.
+- [CHANGELOG.md](CHANGELOG.md) records completed and historical changes.
 
 ## Project layout
 
@@ -325,7 +356,7 @@ api/
 utils/
   create_admin.py  Command-line tool to create or promote an admin (see utils/README.md)
   migrate_db.py    Apply pending SQL migrations through the direct Neon URL
-  README.md, HOWTO.md  Tool documentation for Neon and the test database
+  README.md        Tool documentation for Neon and the test database
 tests/         Backend tests
 ui/
   templates/   Jinja2 page templates

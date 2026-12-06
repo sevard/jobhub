@@ -24,8 +24,7 @@
   so it cannot select the Neon branch.
 - Reworked the app into a FastAPI service split into `api/main.py`, `auth.py`, `config.py`, `db.py`, `forms.py` and `rides.py`, with Jinja2 templates in `ui/templates/`.
 - The server runs on port 8080 by default.
-- Documented the `create_admin` and `migrate_db` tools in `utils/README.md` and
-  `utils/HOWTO.md`.
+- Documented the `create_admin` and `migrate_db` tools in `utils/README.md`.
 - Housekeeping: renamed the page templates `index.html` to `landing.html` and `home.html` to `account.html`, fixed the icon paths in `site.webmanifest` (and gave the app a name), removed the unused `favicon_io.zip`, and dropped "lightweight" from the project description.
 - The CSRF secret is now a required setting (`[auth] csrf_secret` in `config.ini`, or `CSRF_SECRET`) instead of a random value at every start, so forms that are open during a restart, or served by another worker, no longer fail with a CSRF error. Add `csrf_secret` to your `config.ini`.
 - Removed `setenv.sh`, which exported a weak `CSRF_SECRET` that would have overridden the real secret from `config.ini`, and an unused `APP_ENV`.

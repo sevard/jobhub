@@ -19,7 +19,7 @@ Code layout:
 - `api/ws.py`: `ConnectionManager`, the shared `manager`, and the `/ws` route
 - `api/events.py`: events shared between all workers with PostgreSQL `LISTEN/NOTIFY` (`publish_event`, `listen_for_events`); the app lifespan runs one direct, unpooled listener per worker that feeds `manager.broadcast`
 - `api/auth.py`: password hashing (Argon2 via pwdlib), JWT tokens, user lookup and creation, current-user dependencies
-- `utils/create_admin.py`: command-line tool to create an admin or `--promote` an existing user after a y/N confirmation, which `--yes` skips (`uv run python -m utils.create_admin USERNAME`); documented in `utils/README.md` and `utils/HOWTO.md`
+- `utils/create_admin.py`: command-line tool to create an admin or `--promote` an existing user after a y/N confirmation, which `--yes` skips (`uv run python -m utils.create_admin USERNAME`); documented in `utils/README.md`
 - `api/config.py`: shared settings, including pooled `DATABASE_URL` and direct `DATABASE_URL_UNPOOLED`; loads the project-root `.env` without overriding existing process environment variables. Never print or commit connection strings.
 - `api/db.py`: pooled PostgreSQL application connections and the `DbDep` per-request dependency. The app pool uses `DATABASE_URL`.
 - `api/migrations.py` and `db/migrations/`: explicit versioned schema migrations applied over `DATABASE_URL_UNPOOLED`; `api/main.py` never creates or alters tables during startup.

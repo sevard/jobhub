@@ -1,9 +1,21 @@
 # utils
 
 Command-line tools for running JobHub. Run them from the project root with
-`uv run python -m utils.<tool>`. They use the same configuration and database
-as the app, so Neon must be reachable on the checked-out branch; see
-[HOWTO.md](HOWTO.md).
+`uv run python -m utils.<tool>`. They use the same configuration and database as
+the app, so Neon must be reachable on the branch selected in `.neon`.
+
+Use a non-production branch for routine work:
+
+```bash
+neon checkout dev
+```
+
+For a new feature, create a short-lived branch whose policy comes from
+`neon.ts`:
+
+```bash
+neon checkout BRANCH_NAME --create --env .env
+```
 
 ## migrate_db
 
@@ -59,7 +71,40 @@ uv run python -m utils.create_admin USERNAME [--promote [--yes]]
 | The two passwords differ | `Passwords do not match.` | 1 |
 
 If the database cannot be reached, the tool waits 10 seconds and then stops
-with a `PoolTimeout` error; see [HOWTO.md](HOWTO.md#troubleshooting).
+with a `PoolTimeout` error. Verify that the selected Neon compute is available
+and that `.env` was refreshed for the checked-out branch.
+
+After migration and application verification on a development branch, apply the
+same migration workflow to production explicitly:
+
+```bash
+neon checkout production
+uv run python -m utils.migrate_db
+```
+
+Check the application, then return to development:
+
+```bash
+neon checkout dev
+```
+
+## Troubleshooting
+
+- **`relation ... does not exist`**: run
+  `uv run python -m utils.migrate_db`.
+- **Missing database URL**: pull the checked-out Neon branch environment, or
+  configure the fallback in `config.ini`.
+- **Admin username already exists**: use `--promote` only after confirming the
+  account and role are the intended target.
+- **Password or role issue**: the command never prints credentials or password
+  hashes.
+
+The Docker Compose service is for automated tests only. To inspect the test
+database, use:
+
+```bash
+docker compose exec db psql -U "$POSTGRES_USER" -d jobhub_test
+```
 
 ### Code
 
