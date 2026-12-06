@@ -10,7 +10,7 @@ from psycopg import Connection
 from pydantic import ValidationError
 
 from api.auth import _get_user_by_username, create_user, set_user_role
-from api.db import init_db, pool
+from api.db import pool
 from api.forms import SignupFormData
 
 
@@ -50,7 +50,6 @@ def main(
     if opened_here:
         pool.open(wait=True, timeout=10)
     try:
-        init_db()
         with pool.connection() as connection:
             return _run(args, connection, prompt, ask)
     finally:

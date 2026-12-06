@@ -2,7 +2,21 @@
 
 Command-line tools for running JobHub. Run them from the project root with
 `uv run python -m utils.<tool>`. They use the same configuration and database
-as the app, so PostgreSQL must be running first; see [HOWTO.md](HOWTO.md).
+as the app, so Neon must be reachable on the checked-out branch; see
+[HOWTO.md](HOWTO.md).
+
+## migrate_db
+
+Applies pending SQL files from `db/migrations/` in filename order:
+
+```bash
+uv run python -m utils.migrate_db
+```
+
+It uses the direct `DATABASE_URL_UNPOOLED`, serializes concurrent migration runs
+with an advisory lock, and records successful files in `schema_migrations`. Run
+it explicitly after checkout; neither application startup nor other utilities
+apply migrations.
 
 ## create_admin
 
@@ -26,8 +40,7 @@ uv run python -m utils.create_admin USERNAME [--promote [--yes]]
   in the shell history or the process list.
 - **With `--promote`** it changes the role of an existing user to `admin` after
   you confirm. Anything other than `y` or `yes` cancels without changes.
-- It creates the tables if they are missing (`init_db()`), so it also works
-  against a fresh, empty database.
+- It requires the schema to have already been migrated.
 - The username and password follow the sign-up rules: a username of 3-32
   letters, digits or `_`, and a password of 8-128 characters. The password is
   hashed with Argon2, like every other account.

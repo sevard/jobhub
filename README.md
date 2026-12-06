@@ -49,19 +49,36 @@ Not implemented yet:
 
 - Python 3.14 or newer
 - [uv](https://docs.astral.sh/uv/)
+- Access to the linked Neon project
+- Docker for the isolated PostgreSQL test database
+- Node.js and npm only when working with Neon's `neon.ts` tooling; they are not
+  required to run the Python application
 
 ## Run locally
 
-From the project root, install the locked dependencies, create your local
-config and start the server:
+The application uses Neon for development and production. The repository is
+linked to project `small-poetry-13828975`, and ordinary development should use
+the checked-out `dev` branch rather than `production`.
 
 ```bash
 uv sync
-cp config.ini.example config.ini   # set secret_key and the user and password in the [database] URLs
-cp .env.example .env               # set POSTGRES_USER and POSTGRES_PASSWORD (same as in config.ini; optionally `POSTGRES_PORT`, default 5432, which must match the port in the config.ini URLs)
-docker compose up -d --wait         # PostgreSQL on 127.0.0.1:5432
+cp config.ini.example config.ini   # set secret_key and csrf_secret
+neon checkout dev                  # if another branch is currently pinned
+uv run python -m utils.migrate_db  # apply pending schema migrations
 uv run fastapi run --port 8080
 ```
+
+Create a separate branch for a larger feature:
+
+```bash
+neon checkout BRANCH_NAME --create --env .env
+uv run python -m utils.migrate_db
+```
+
+New branches expire after seven days under the policy in `neon.ts`. The app
+loads branch-specific `DATABASE_URL` and `DATABASE_URL_UNPOOLED` values from
+the git-ignored `.env`. Never run ordinary development commands while the
+checked-out branch is `production`.
 
 Open <http://127.0.0.1:8080/>. Stop the server with `Ctrl+C`. For development
 with automatic reload, use:
@@ -73,6 +90,11 @@ uv run fastapi dev --port 8080
 The app entrypoint (`api.main:app`) is declared under `[tool.fastapi]` in
 `pyproject.toml`.
 
+Neon's npm dependencies are configuration tooling rather than Python runtime
+dependencies. After `npm install`, `node_modules/` contains their local installed
+copies and remains git-ignored. `package.json` and `package-lock.json` are
+committed so the Neon tooling can be reproduced.
+
 ## Configuration
 
 | Setting | Where | Purpose |
@@ -81,7 +103,7 @@ The app entrypoint (`api.main:app`) is declared under `[tool.fastapi]` in
 | `csrf_secret` | `config.ini` `[auth]`, or the `CSRF_SECRET` environment variable | Signs the CSRF tokens of the forms |
 | `ws_allowed_origins` | `config.ini` `[auth]`, or the `WS_ALLOWED_ORIGINS` environment variable | Extra browser origins allowed to open `/ws`, comma separated; empty by default (see [WebSocket](#websocket)) |
 | `secure_cookies` | `config.ini` `[auth]`, or the `SECURE_COOKIES` environment variable | `true` adds the `Secure` flag to the login and CSRF cookies; set it when serving over HTTPS (default `false`) |
-| `url`, `test_url` | `config.ini` `[database]`, or `DATABASE_URL` / `TEST_DATABASE_URL` | PostgreSQL connection URLs |
+| `url`, `unpooled_url`, `test_url` | `config.ini` `[database]`, or `DATABASE_URL` / `DATABASE_URL_UNPOOLED` / `TEST_DATABASE_URL` | PostgreSQL application, direct and test connection URLs |
 
 The settings are read from `config.ini` in the project root. `config.ini` is
 git-ignored, and the app refuses to start if a required value is missing.
@@ -90,12 +112,26 @@ git-ignored, and the app refuses to start if a required value is missing.
 fixed: if it changed (or, as before, was random at every start), forms that are
 open during a restart or served by another worker would fail with a CSRF error.
 
-The PostgreSQL connection URL comes from the `DATABASE_URL` environment variable,
-or `[database] url` in `config.ini`; there is no built-in default, so the password
-is never in source code. The container's user and password are `POSTGRES_USER` and `POSTGRES_PASSWORD` in the
-git-ignored `.env` (template: `.env.example`). Change the user or password in `config.ini`
-and `.env` together; an existing database volume keeps its old user and password until you
-recreate it (`docker compose down -v`).
+Application traffic uses pooled `DATABASE_URL`. Schema migrations and the
+per-worker `LISTEN/NOTIFY` connection use direct `DATABASE_URL_UNPOOLED`.
+Configuration falls back to `[database] unpooled_url` or, for non-Neon use, the
+application URL. There is no built-in default, so passwords are never in source
+code. The app loads the project-root `.env` before reading other settings, and
+values already present in the process environment take precedence.
+
+`.env` receives `DATABASE_URL`, `DATABASE_URL_UNPOOLED` and branch metadata from
+`neon env pull`. The git-ignored `.neon` file records the linked organization,
+project and branch without containing the database password. `neon.ts` is the
+committed infrastructure-as-code file: it contains service declarations and
+branch policy, not connection strings. The current policy leaves the default
+branch unchanged and gives newly created non-default branches a seven-day
+expiration.
+
+Docker is reserved for tests. Its `POSTGRES_USER`, `POSTGRES_PASSWORD` and
+`POSTGRES_PORT` values may coexist with Neon variables in `.env`; they do not
+replace `DATABASE_URL`. Tests explicitly override both Neon connection variables
+with `TEST_DATABASE_URL`, so they cannot connect to the checked-out application
+branch.
 
 The 24-hour token lifetime, the renewal point (12 hours) and the 7-day session
 limit are set in [api/config.py](api/config.py).
@@ -164,9 +200,9 @@ Every account is either a `driver` or an `admin`.
 - `get_current_admin` and `get_current_driver` in [api/auth.py](api/auth.py)
   return 403 for the wrong role; they are ready for the admin and driver
   features.
-- The tables have no migrations: `init_db()` only creates missing tables. After
-  a schema change, recreate the database (`docker compose down -v`, then
-  `docker compose up -d --wait`).
+- Schema changes are versioned SQL files in `db/migrations/`. Apply them with
+  `uv run python -m utils.migrate_db`. Application startup and `create_admin`
+  never create or alter tables.
 
 ## Ride requests
 
@@ -262,9 +298,12 @@ and `/api/health`.
 `tests/test_rides.py` covers ride request storage and the admin dashboard: access
 control, creating a ride, validation and CSRF.
 
-Both run against the PostgreSQL `jobhub_test` database (start it with
-`docker compose up -d --wait`; set `[database] test_url` in `config.ini` or `TEST_DATABASE_URL`). The tests
-truncate its tables, never the development database.
+All test modules run migrations and then truncate the tables in the Docker
+PostgreSQL `jobhub_test` database. Start it with `docker compose up -d --wait`.
+Set `[database] test_url` in `config.ini` or `TEST_DATABASE_URL`; the database
+name must end in `_test`. `tests/conftest.py` rejects unsafe test database names
+and overrides both `DATABASE_URL` and `DATABASE_URL_UNPOOLED` for the test
+process.
 
 ## Project layout
 
@@ -280,16 +319,25 @@ api/
   rides.py     Ride request storage (create and list)
   ratelimit.py Failed-login counting and blocking
   config.py    Shared settings: paths, templates, cookie, token and CSRF values
-  db.py        PostgreSQL connection pool, per-request connection dependency, table setup
+  migrations.py Explicit versioned schema migration runner
+  db.py        PostgreSQL application connection pool and request dependency
   forms.py     Sign-up, log-in and ride request form models, CSRF form helpers, and the signup/login page helper
 utils/
   create_admin.py  Command-line tool to create or promote an admin (see utils/README.md)
-  README.md, HOWTO.md  Documentation for the tools, including the Docker steps
+  migrate_db.py    Apply pending SQL migrations through the direct Neon URL
+  README.md, HOWTO.md  Tool documentation for Neon and the test database
 tests/         Backend tests
 ui/
   templates/   Jinja2 page templates
   static/      CSS and icons (browser JavaScript will live here)
-config.ini    Local secrets (not committed; copy from config.ini.example)
-compose.yaml   PostgreSQL service for local development and tests
-db/            SQL run when the PostgreSQL container is first created
+config.ini          Local auth settings and optional database URLs (not committed)
+config.ini.example  Template for config.ini
+.env                Docker variables or Neon-pulled environment values (not committed)
+.env.example        Template for the local Docker variables
+.neon               Linked Neon organization, project and branch (not committed)
+neon.ts             Neon service and branch-policy configuration
+package.json        Node dependencies for Neon's TypeScript configuration tooling
+package-lock.json   Locked versions of those Node dependencies
+compose.yaml   Isolated PostgreSQL service for tests only
+db/migrations/ Versioned application schema SQL
 ```

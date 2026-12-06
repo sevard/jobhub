@@ -19,5 +19,7 @@ wheels/
 # Local secrets (copy config.ini.example to config.ini)
 config.ini
 
-# Docker compose variables (database password)
+# Neon or Docker database configuration (connection strings/passwords)
 .env
+.neon
+node_modules/

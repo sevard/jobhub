@@ -18,7 +18,7 @@ from collections.abc import Awaitable, Callable
 import psycopg
 from psycopg import Connection, sql
 
-from api.config import DATABASE_URL
+from api.config import DATABASE_URL_UNPOOLED
 
 logger = logging.getLogger(__name__)
 
@@ -66,7 +66,7 @@ async def listen_for_events(
     while True:
         try:
             async with await psycopg.AsyncConnection.connect(
-                DATABASE_URL,
+                DATABASE_URL_UNPOOLED,
                 autocommit=True,
                 application_name=LISTENER_NAME,
                 # detect a silently dead connection instead of waiting on it forever

@@ -29,7 +29,7 @@ from api.config import (
     CSRF_TOKEN_KEY,
     FRONTEND_DIR,
 )
-from api.db import init_db, pool
+from api.db import pool
 from api.events import listen_for_events
 from api.forms import RIDE_LOCATION_MAX_LENGTH, RIDE_NOTES_MAX_LENGTH, _auth_page
 from api.ws import manager
@@ -43,7 +43,6 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     # Every worker listens, so an event published by any worker reaches all clients
     listener = asyncio.create_task(listen_for_events(manager.broadcast))
     try:
-        init_db()
         yield
     finally:
         listener.cancel()

@@ -20,8 +20,9 @@ secure_cookies = false
 ws_allowed_origins =
 
 [database]
-# PostgreSQL connection URLs; replace POSTGRES_USER and POSTGRES_PASSWORD with the values from .env.
-# The DATABASE_URL and TEST_DATABASE_URL environment variables override them.
-url = postgresql://POSTGRES_USER:POSTGRES_PASSWORD@127.0.0.1:5432/jobhub
+# Application database URLs normally come from Neon as DATABASE_URL and
+# DATABASE_URL_UNPOOLED in .env. These fallbacks are intentionally empty.
+url =
+unpooled_url =
 # Used by the tests, which truncate its tables; the name must end in _test
 test_url = postgresql://POSTGRES_USER:POSTGRES_PASSWORD@127.0.0.1:5432/jobhub_test

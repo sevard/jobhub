@@ -2,10 +2,11 @@
 
 ## Running server
 
-Start PostgreSQL and then the server from the project root with:
+Application development uses the linked Neon project. From the project root:
 
 ```bash
-docker compose up -d --wait
+neon checkout dev                  # use production only for verified releases
+uv run python -m utils.migrate_db
 uv run fastapi run --port 8080
 ```
 
@@ -15,12 +16,13 @@ Then open http://127.0.0.1:8080/. Health check: `/api/health`.
 
 ## Running tests
 
-Before the first run, make sure `config.ini` exists in the project root (the
-tests import the app, which refuses to start without it):
+Make sure `config.ini` exists and the Docker-only variables from `.env.example`
+are present in the git-ignored `.env` alongside the Neon variables. Do not
+replace `.env` with `.env.example`, because that would remove the Neon URLs.
 
 ```bash
-cp config.ini.example config.ini   # set the user and password in the [database] URLs
-cp .env.example .env               # set POSTGRES_USER and POSTGRES_PASSWORD to the same values
+cp config.ini.example config.ini
+docker compose up -d --wait
 ```
 
 Run the whole suite from the project root with:
@@ -43,7 +45,23 @@ uv run pytest tests/test_auth.py::LoginRouteTests::test_disabled_user_can_still_
 uv run pytest -k "rate or origin"
 ```
 
-The tests need PostgreSQL (`docker compose up -d --wait`) and use the separate `jobhub_test` database, so they never read or change the development data. Set `[database] test_url` in `config.ini` (or `TEST_DATABASE_URL`) to use another server; its database name must end in `_test`.
+Tests use only the Docker `jobhub_test` database and never read or change the
+Neon branch. Set `[database] test_url` in `config.ini` or `TEST_DATABASE_URL`;
+its database name must end in `_test`. The fixture overrides both
+`DATABASE_URL` and `DATABASE_URL_UNPOOLED` with the test URL.
+
+## Applying migrations
+
+Add schema changes as ordered `.sql` files under `db/migrations/`, then run:
+
+```bash
+uv run python -m utils.migrate_db
+```
+
+The command uses Neon's direct `DATABASE_URL_UNPOOLED`, records applied files in
+`schema_migrations`, and is safe to rerun. FastAPI startup and the admin tool do
+not run migrations. Verify a migration on a development branch before checking
+out `production` and applying it there.
 
 ## Linting and type checking
 

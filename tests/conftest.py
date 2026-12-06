@@ -29,16 +29,19 @@ def _test_database_url() -> str:
     return url
 
 
-os.environ["DATABASE_URL"] = _test_database_url()
+_database_url = _test_database_url()
+os.environ["DATABASE_URL"] = _database_url
+os.environ["DATABASE_URL_UNPOOLED"] = _database_url
 
 
 @pytest.fixture(scope="session")
 def database():
     """The connection pool, opened once, with the tables created."""
     from api import db
+    from api.migrations import apply_migrations
 
+    apply_migrations(_test_database_url())
     db.pool.open(wait=True, timeout=10)
-    db.init_db()
     yield db
     db.pool.close()
 

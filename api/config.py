@@ -2,6 +2,7 @@ import configparser
 import os
 from pathlib import Path
 
+from dotenv import load_dotenv
 from fastapi.templating import Jinja2Templates
 
 BASE_DIR = Path(__file__).resolve().parents[1]
@@ -9,6 +10,7 @@ FRONTEND_DIR = BASE_DIR / "ui"
 templates = Jinja2Templates(directory=FRONTEND_DIR / "templates")
 
 CONFIG_PATH = BASE_DIR / "config.ini"
+load_dotenv(BASE_DIR / ".env")
 
 
 def _load_config() -> configparser.ConfigParser:
@@ -28,6 +30,11 @@ if not DATABASE_URL:
     raise RuntimeError(
         f"Set [database] url in {CONFIG_PATH} (see config.ini.example) or the DATABASE_URL variable."
     )
+DATABASE_URL_UNPOOLED = (
+    os.getenv("DATABASE_URL_UNPOOLED")
+    or _config.get("database", "unpooled_url", fallback="")
+    or DATABASE_URL
+)
 
 # True when the site is served over HTTPS: the auth and CSRF cookies then carry the Secure flag
 # and are never sent over plain HTTP. Leave it false for local development over http://.

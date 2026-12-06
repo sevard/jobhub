@@ -13,7 +13,8 @@ Last updated: 2026-10-11 (main at 5eb6f06, branch step_9_add_read_rides).
 
 - [*] Ride statuses in `api/db.py`: replace the `available` boolean with a
   `status` column (`open`, `taken`, `cancelled`) plus `taken_by` and `taken_at`.
-  Needs a database recreate (`docker compose down -v`, then `up -d --wait`).
+  The schema is now managed by `db/migrations/`; add future changes as ordered
+  SQL migrations and apply them to a Neon development branch first.
 - [ ] Read endpoint, login required (401 otherwise). Suggest `GET /api/rides`
   instead of the old `GET /api/get_jobs` name, and update AGENTS.md.
 - [ ] Driver page with a live feed, plus take and cancel (HTML forms with CSRF,
@@ -49,10 +50,10 @@ Last updated: 2026-10-11 (main at 5eb6f06, branch step_9_add_read_rides).
   away; turn `subTest` loops into `pytest.mark.parametrize`; configure
   `[tool.pytest.ini_options]` in `pyproject.toml`; then change the test command
   in README.md, HOWTO.md and AGENTS.md to `uv run pytest`. Keep all tests passing.
-- [ ] Dockerize the app: `Dockerfile` and an `app` service in `compose.yaml`
-  (then update `utils/HOWTO.md`: host `db`, run the tool in the container).
-- [ ] Migrations (Alembic), once there is data worth keeping. The statuses
-  change above is a good time to start.
+- [ ] Dockerize the app for deployment/testing if still needed. The existing
+  Compose service is deliberately PostgreSQL test infrastructure only.
+- [*] Versioned migrations: ordered SQL files under `db/migrations/`, applied
+  explicitly through Neon's direct connection.
 - [ ] Optional: carry `auth_time` for bearer tokens, or keep them non-renewing.
 
 ## 3. Housekeeping
@@ -70,7 +71,7 @@ Last updated: 2026-10-11 (main at 5eb6f06, branch step_9_add_read_rides).
 
 - Cleaned stale files, changelog rewritten; main.py aligned with the fastapi skill
 - Routes split into routers (pages, admin, endpoints, ws); cookie-user dependencies
-- Moved to PostgreSQL (psycopg pool, per-request connections, plain `def` handlers);
-  compose.yaml with credentials in git-ignored `.env`
+- Moved application development to Neon branches; Docker Compose now provides
+  only the isolated `jobhub_test` database.
 - `utils/create_admin.py` documented (`utils/README.md`, `utils/HOWTO.md`)
 - Sliding login sessions (12 h renewal point, 7-day cap) and login-only `/ws`
