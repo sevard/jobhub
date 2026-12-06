@@ -80,7 +80,7 @@
                             <th>Pickup</th>
                             <th>Drop-off</th>
                             <th>Notes</th>
-                            <th>Available</th>
+                            <th>Status</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -91,8 +91,10 @@
                             <td>{{ ride.dropoff_location }}</td>
                             <td>{{ ride.notes }}</td>
                             <td>
-                                {% if ride.available %}<span class="badge text-bg-success">Yes</span>
-                                {% else %}<span class="badge text-bg-secondary">No</span>{% endif %}
+                                {% if ride.status == "open" %}<span class="badge text-bg-success">Open</span>
+                                {% elif ride.status == "taken" %}<span class="badge text-bg-primary">Taken</span>
+                                <span class="small text-muted">by {{ ride.taken_by_username }}</span>
+                                {% else %}<span class="badge text-bg-secondary">Cancelled</span>{% endif %}
                             </td>
                         </tr>
                         {% endfor %}

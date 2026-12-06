@@ -18,37 +18,3 @@ def get_db() -> Iterator[Connection]:
 
 
 DbDep = Annotated[Connection, Depends(get_db)]
-
-
-def init_db() -> None:
-    with pool.connection() as connection:
-        connection.execute(
-            """
-            CREATE TABLE IF NOT EXISTS users (
-                id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-                username TEXT NOT NULL,
-                password_hash TEXT NOT NULL,
-                disabled BOOLEAN NOT NULL DEFAULT FALSE,
-                role TEXT NOT NULL DEFAULT 'driver' CHECK (role IN ('admin', 'driver')),
-                created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-            )
-            """
-        )
-        # Usernames are unique regardless of case
-        connection.execute(
-            "CREATE UNIQUE INDEX IF NOT EXISTS users_username_lower_idx ON users (lower(username))"
-        )
-        connection.execute(
-            """
-            CREATE TABLE IF NOT EXISTS rides (
-                id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-                pickup_location TEXT NOT NULL,
-                dropoff_location TEXT NOT NULL,
-                pickup_time TIMESTAMP NOT NULL,
-                notes TEXT NOT NULL DEFAULT '',
-                available BOOLEAN NOT NULL DEFAULT TRUE,
-                created_by INTEGER NOT NULL REFERENCES users(id),
-                created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-            )
-            """
-        )

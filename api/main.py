@@ -1,5 +1,6 @@
+import asyncio
+import contextlib
 import logging
-
 from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping
 from contextlib import asynccontextmanager
 
@@ -22,14 +23,16 @@ from api.auth import (
 )
 from api.config import (
     AUTH_COOKIE,
+    COOKIE_SECURE,
     CSRF_COOKIE_SAMESITE,
     CSRF_SECRET,
     CSRF_TOKEN_KEY,
     FRONTEND_DIR,
 )
-from api.db import init_db, pool
+from api.db import pool
+from api.events import listen_for_events
 from api.forms import RIDE_LOCATION_MAX_LENGTH, RIDE_NOTES_MAX_LENGTH, _auth_page
-
+from api.ws import manager
 
 logging.basicConfig(level=logging.INFO)
 
@@ -37,10 +40,14 @@ logging.basicConfig(level=logging.INFO)
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     pool.open(wait=True, timeout=10)
+    # Every worker listens, so an event published by any worker reaches all clients
+    listener = asyncio.create_task(listen_for_events(manager.broadcast))
     try:
-        init_db()
         yield
     finally:
+        listener.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await listener
         pool.close()
 
 
@@ -48,10 +55,11 @@ app = FastAPI(title="Ride Request Board", lifespan=lifespan)
 
 
 @CsrfProtect.load_config
-def get_csrf_config() -> list[tuple[str, str]]:
+def get_csrf_config() -> list[tuple[str, str | bool]]:
     return [
         ("secret_key", CSRF_SECRET),
         ("cookie_samesite", CSRF_COOKIE_SAMESITE),
+        ("cookie_secure", COOKIE_SECURE),
         ("token_key", CSRF_TOKEN_KEY),
     ]
 

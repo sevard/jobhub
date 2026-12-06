@@ -11,8 +11,8 @@ from api.auth import (
     create_user,
     set_auth_cookie,
 )
+from api.config import AUTH_COOKIE, COOKIE_SECURE, templates
 from api.db import DbDep
-from api.config import AUTH_COOKIE, templates
 from api.forms import (
     CsrfDep,
     CsrfFormCheck,
@@ -20,6 +20,12 @@ from api.forms import (
     SignupFormData,
     _auth_page,
     template_response_with_csrf,
+)
+from api.ratelimit import (
+    clear_login_failures,
+    client_ip,
+    login_retry_after,
+    record_login_failure,
 )
 
 router = APIRouter(include_in_schema=False)
@@ -29,7 +35,7 @@ router = APIRouter(include_in_schema=False)
 def root(request: Request, user: OptionalUserDep) -> Response:
     """Landing page for visitors; logged-in users are redirected to /account."""
     if user is None:
-        return templates.TemplateResponse(request, "index.html")
+        return templates.TemplateResponse(request, "landing.html")
     return RedirectResponse("/account", status_code=status.HTTP_303_SEE_OTHER)
 
 
@@ -76,8 +82,24 @@ def post_login_page(
     connection: DbDep,
     form: Annotated[LoginFormData, Form()],
 ) -> Response:
+    ip = client_ip(request)
+    retry_after = login_retry_after(connection, form.username, ip)
+    if retry_after:
+        # Refused before the password is checked, whether or not the username exists
+        minutes = -(-retry_after // 60)
+        response = _auth_page(
+            request,
+            csrf_protect,
+            "login.html",
+            error=f"Too many failed login attempts. Try again in {minutes} minute(s).",
+            username=form.username,
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+        )
+        response.headers["Retry-After"] = str(retry_after)
+        return response
     user = authenticate_user(connection, form.username, form.password)
     if not user:
+        record_login_failure(connection, form.username, ip)
         return _auth_page(
             request,
             csrf_protect,
@@ -86,6 +108,7 @@ def post_login_page(
             username=form.username,
             status_code=status.HTTP_401_UNAUTHORIZED,
         )
+    clear_login_failures(connection, form.username, ip)
     access_token = create_session_token(user.username)
     response = RedirectResponse(
         "/account", status_code=status.HTTP_303_SEE_OTHER)
@@ -96,7 +119,7 @@ def post_login_page(
 @router.post("/logout", dependencies=[CsrfFormCheck])
 def post_logout() -> Response:
     response = RedirectResponse("/", status_code=status.HTTP_303_SEE_OTHER)
-    response.delete_cookie(AUTH_COOKIE)
+    response.delete_cookie(AUTH_COOKIE, httponly=True, samesite="lax", secure=COOKIE_SECURE)
     return response
 
 
@@ -104,4 +127,4 @@ def post_logout() -> Response:
 def get_account(
     request: Request, csrf_protect: CsrfDep, user: UserDep
 ) -> Response:
-    return template_response_with_csrf(request, "home.html", {"user": user}, csrf_protect)
+    return template_response_with_csrf(request, "account.html", {"user": user}, csrf_protect)

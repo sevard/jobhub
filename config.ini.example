@@ -2,10 +2,27 @@
 # Key used to sign login tokens. Generate one with:
 #   python -c "import secrets; print(secrets.token_hex(32))"
 secret_key = change-me
+# Key used to sign the CSRF tokens of the forms; generate it the same way. Keep it
+# fixed, or forms that are open during a restart stop working. The CSRF_SECRET
+# environment variable overrides it.
+csrf_secret = change-me
+# Set to true when the site is served over HTTPS: the login and CSRF cookies then carry
+# the Secure flag, and browsers never send them over plain http. Keep it false for local
+# http:// development (forms would fail with a CSRF error). The SECURE_COOKIES
+# environment variable overrides it.
+secure_cookies = false
+# Extra browser origins allowed to open the /ws WebSocket. The site's own address is always
+# allowed, so leave this empty unless a reverse proxy changes the Host header.
+# Separate several origins with commas. Each one is a full origin: the scheme, and the port
+# if it is not the default (http and https are separate entries; wildcards are not supported):
+#   ws_allowed_origins = https://jobhub.example.com, https://admin.example.com, http://192.168.1.20:8080
+# The WS_ALLOWED_ORIGINS environment variable overrides it.
+ws_allowed_origins =
 
 [database]
-# PostgreSQL connection URLs; replace POSTGRES_USER and POSTGRES_PASSWORD with the values from .env.
-# The DATABASE_URL and TEST_DATABASE_URL environment variables override them.
-url = postgresql://POSTGRES_USER:POSTGRES_PASSWORD@127.0.0.1:5432/jobhub
+# Application database URLs normally come from Neon as DATABASE_URL and
+# DATABASE_URL_UNPOOLED in .env. These fallbacks are intentionally empty.
+url =
+unpooled_url =
 # Used by the tests, which truncate its tables; the name must end in _test
 test_url = postgresql://POSTGRES_USER:POSTGRES_PASSWORD@127.0.0.1:5432/jobhub_test

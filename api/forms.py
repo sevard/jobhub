@@ -64,7 +64,7 @@ async def validate_form_csrf(request: Request, csrf_protect: CsrfDep) -> None:
 
     # Per-request instance; the library declares _token_location as a ClassVar,
     # so setattr (instance attribute) avoids the type error without changing the class
-    setattr(csrf_protect, "_token_location", "body")
+    setattr(csrf_protect, "_token_location", "body")  # noqa: B010
     await csrf_protect.validate_csrf(request)
 
 
